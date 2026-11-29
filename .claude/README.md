@@ -1,0 +1,1 @@
+Settings example is not a security boundary or active config. Review installed tool schema and enforce least privilege, no production credentials, sandbox and egress controls. Thin command/agent adapter drafts require harness validation.

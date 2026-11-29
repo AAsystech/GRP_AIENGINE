@@ -1,0 +1,330 @@
+source_id,source_type,source_text,priority,source_section,pdf_page,authority_status
+BO-01,Business objective,Provide a single point of access for citizen grievances.,,,3,Draft - business review; not approved policy
+BO-02,Business objective,Enable citizens to communicate in their preferred supported language.,,,3,Draft - business review; not approved policy
+BO-03,Business objective,Ensure grievances are submitted by verified citizens.,,,3,Draft - business review; not approved policy
+BO-04,Business objective,"Identify invalid, abusive, fraudulent or malicious submissions.",,,3,Draft - business review; not approved policy
+BO-05,Business objective,Reduce manual effort in complaint interpretation and assignment.,,,3,Draft - business review; not approved policy
+BO-06,Business objective,Assign grievances to the appropriate department and responsible officer.,,,3,Draft - business review; not approved policy
+BO-07,Business objective,Establish clear accountability for every accepted grievance.,,,3,Draft - business review; not approved policy
+BO-08,Business objective,Generate structured resolution plans with activities and target dates.,,,3,Draft - business review; not approved policy
+BO-09,Business objective,Proactively monitor cases and follow up with responsible officers.,,,3,Draft - business review; not approved policy
+BO-10,Business objective,Improve compliance with Service Level Agreements (SLAs).,,,3,Draft - business review; not approved policy
+BO-11,Business objective,Escalate delayed and critical grievances to appropriate authorities.,,,3,Draft - business review; not approved policy
+BO-12,Business objective,Enable coordination between multiple government departments.,,,3,Draft - business review; not approved policy
+BO-13,Business objective,Provide citizens with transparent grievance status and resolution information.,,,3,Draft - business review; not approved policy
+BO-14,Business objective,Provide government leadership with consolidated performance dashboards.,,,3,Draft - business review; not approved policy
+BO-15,Business objective,Identify recurring public service problems and emerging trends.,,,3,Draft - business review; not approved policy
+BO-16,Business objective,Establish a reusable governance model for future departments.,,,3,Draft - business review; not approved policy
+FR-001,Functional requirement,Citizens shall be able to register for GRP services.,Must,8.1 Citizen registration and identity verification,10,Draft - business review; not approved policy
+FR-002,Functional requirement,Citizens shall verify their identity through an approved login or mobile OTP process before submitting grievances.,Must,8.1 Citizen registration and identity verification,10,Draft - business review; not approved policy
+FR-003,Functional requirement,Citizens shall maintain their basic profile and contact information.,Must,8.1 Citizen registration and identity verification,10,Draft - business review; not approved policy
+FR-004,Functional requirement,Citizens shall be able to update their residential information.,Should,8.1 Citizen registration and identity verification,10,Draft - business review; not approved policy
+FR-005,Functional requirement,Citizens shall be able to report issues outside their residential location.,Must,8.1 Citizen registration and identity verification,10,Draft - business review; not approved policy
+FR-006,Functional requirement,Authorized operators shall be able to assist citizens with grievance submission.,Should,8.1 Citizen registration and identity verification,10,Draft - business review; not approved policy
+FR-007,Functional requirement,Citizens shall be able to access their grievance history.,Must,8.1 Citizen registration and identity verification,10,Draft - business review; not approved policy
+FR-008,Functional requirement,Citizens shall only access their own private grievance information unless otherwise authorized.,Must,8.1 Citizen registration and identity verification,10,Draft - business review; not approved policy
+FR-009,Functional requirement,Citizens shall be able to describe grievances in natural language.,Must,8.2 Citizen grievance submission,10,Draft - business review; not approved policy
+FR-010,Functional requirement,Citizens shall be able to submit grievances through text or voice.,Must,8.2 Citizen grievance submission,10,Draft - business review; not approved policy
+FR-011,Functional requirement,Citizens shall be able to submit grievances in supported regional languages.,Must,8.2 Citizen grievance submission,10,Draft - business review; not approved policy
+FR-012,Functional requirement,Citizens shall be able to provide photographs and supporting documents.,Must,8.2 Citizen grievance submission,10,Draft - business review; not approved policy
+FR-013,Functional requirement,Citizens shall be able to identify the affected location.,Must,8.2 Citizen grievance submission,10,Draft - business review; not approved policy
+FR-014,Functional requirement,GRP shall request clarification when essential information is missing.,Must,8.2 Citizen grievance submission,10,Draft - business review; not approved policy
+FR-015,Functional requirement,Citizens shall not be required to identify the responsible department.,Must,8.2 Citizen grievance submission,10,Draft - business review; not approved policy
+FR-016,Functional requirement,Citizens shall be able to review and correct the interpreted grievance information.,Must,8.2 Citizen grievance submission,10,Draft - business review; not approved policy
+FR-017,Functional requirement,GRP shall acknowledge accepted grievances with a unique reference number.,Must,8.2 Citizen grievance submission,10,Draft - business review; not approved policy
+FR-018,Functional requirement,GRP shall support submissions through approved citizen communication channels.,Should,8.2 Citizen grievance submission,10,Draft - business review; not approved policy
+FR-019,Functional requirement,GRP shall validate submissions before accepting them as official grievances.,Must,8.3 Grievance validation and misuse prevention,11,Draft - business review; not approved policy
+FR-020,Functional requirement,GRP shall identify submissions unrelated to supported government services.,Must,8.3 Grievance validation and misuse prevention,11,Draft - business review; not approved policy
+FR-021,Functional requirement,GRP shall identify obvious spam and malicious submissions.,Must,8.3 Grievance validation and misuse prevention,11,Draft - business review; not approved policy
+FR-022,Functional requirement,GRP shall identify potentially fraudulent or fabricated submissions for appropriate review.,Must,8.3 Grievance validation and misuse prevention,11,Draft - business review; not approved policy
+FR-023,Functional requirement,GRP shall identify incomplete or unclear grievances.,Must,8.3 Grievance validation and misuse prevention,11,Draft - business review; not approved policy
+FR-024,Functional requirement,GRP shall identify potentially duplicate grievances.,Must,8.3 Grievance validation and misuse prevention,11,Draft - business review; not approved policy
+FR-025,Functional requirement,GRP shall provide an appropriate reason when a submission is rejected.,Must,8.3 Grievance validation and misuse prevention,11,Draft - business review; not approved policy
+FR-026,Functional requirement,GRP shall refer uncertain or sensitive submissions to authorized reviewers.,Must,8.3 Grievance validation and misuse prevention,11,Draft - business review; not approved policy
+FR-027,Functional requirement,GRP shall maintain a record of validation decisions.,Must,8.3 Grievance validation and misuse prevention,11,Draft - business review; not approved policy
+FR-028,Functional requirement,Authorized officials shall be able to review disputed rejection decisions.,Should,8.3 Grievance validation and misuse prevention,11,Draft - business review; not approved policy
+FR-029,Functional requirement,GRP shall identify the primary issue described by the citizen.,Must,8.4 Intelligent grievance understanding,12,Draft - business review; not approved policy
+FR-030,Functional requirement,GRP shall generate a concise grievance summary.,Must,8.4 Intelligent grievance understanding,12,Draft - business review; not approved policy
+FR-031,Functional requirement,GRP shall identify the relevant department or departments.,Must,8.4 Intelligent grievance understanding,12,Draft - business review; not approved policy
+FR-032,Functional requirement,GRP shall identify the grievance category and subcategory.,Must,8.4 Intelligent grievance understanding,12,Draft - business review; not approved policy
+FR-033,Functional requirement,GRP shall identify the affected geographic location.,Must,8.4 Intelligent grievance understanding,12,Draft - business review; not approved policy
+FR-034,Functional requirement,GRP shall recommend the grievance priority.,Must,8.4 Intelligent grievance understanding,12,Draft - business review; not approved policy
+FR-035,Functional requirement,GRP shall identify missing information required for resolution.,Must,8.4 Intelligent grievance understanding,12,Draft - business review; not approved policy
+FR-036,Functional requirement,GRP shall preserve the original citizen complaint.,Must,8.4 Intelligent grievance understanding,12,Draft - business review; not approved policy
+FR-037,Functional requirement,GRP shall allow authorized officers to correct incorrectly interpreted information.,Must,8.4 Intelligent grievance understanding,12,Draft - business review; not approved policy
+FR-038,Functional requirement,GRP shall refer uncertain interpretations for clarification or review.,Must,8.4 Intelligent grievance understanding,12,Draft - business review; not approved policy
+FR-039,Functional requirement,GRP shall register a grievance immediately after minimum acceptance requirements are satisfied.,Must,8.5 Grievance registration,12,Draft - business review; not approved policy
+FR-040,Functional requirement,Every accepted grievance shall receive a unique ticket number.,Must,8.5 Grievance registration,12,Draft - business review; not approved policy
+FR-041,Functional requirement,Citizens shall receive confirmation of successful registration.,Must,8.5 Grievance registration,12,Draft - business review; not approved policy
+FR-042,Functional requirement,"Further classification, assignment and planning shall not unnecessarily delay citizen acknowledgement.",Must,8.5 Grievance registration,12,Draft - business review; not approved policy
+FR-043,Functional requirement,GRP shall distinguish accepted but unassigned cases from assigned cases.,Must,8.5 Grievance registration,12,Draft - business review; not approved policy
+FR-044,Functional requirement,Every registered grievance shall have a traceable lifecycle history.,Must,8.5 Grievance registration,12,Draft - business review; not approved policy
+FR-045,Functional requirement,Repeated submission attempts shall not unintentionally create multiple identical tickets.,Must,8.5 Grievance registration,12,Draft - business review; not approved policy
+FR-046,Functional requirement,GRP shall identify the responsible department based on the grievance.,Must,8.6 Department routing and officer assignment,13,Draft - business review; not approved policy
+FR-047,Functional requirement,GRP shall identify the correct administrative jurisdiction.,Must,8.6 Department routing and officer assignment,13,Draft - business review; not approved policy
+FR-048,Functional requirement,GRP shall assign the grievance to an eligible officer based on approved responsibilities.,Must,8.6 Department routing and officer assignment,13,Draft - business review; not approved policy
+FR-049,Functional requirement,GRP shall notify the assigned officer.,Must,8.6 Department routing and officer assignment,13,Draft - business review; not approved policy
+FR-050,Functional requirement,GRP shall establish an accountable owner for every accepted case.,Must,8.6 Department routing and officer assignment,13,Draft - business review; not approved policy
+FR-051,Functional requirement,Authorized officers shall be able to transfer incorrectly assigned grievances.,Must,8.6 Department routing and officer assignment,13,Draft - business review; not approved policy
+FR-052,Functional requirement,Transfers shall require a documented reason.,Must,8.6 Department routing and officer assignment,13,Draft - business review; not approved policy
+FR-053,Functional requirement,GRP shall retain assignment and reassignment history.,Must,8.6 Department routing and officer assignment,13,Draft - business review; not approved policy
+FR-054,Functional requirement,GRP shall identify unassigned grievances requiring intervention.,Must,8.6 Department routing and officer assignment,13,Draft - business review; not approved policy
+FR-055,Functional requirement,GRP shall support alternate assignments when officers are unavailable.,Should,8.6 Department routing and officer assignment,13,Draft - business review; not approved policy
+FR-056,Functional requirement,GRP shall consider officer workload where departmental policies permit.,Should,8.6 Department routing and officer assignment,13,Draft - business review; not approved policy
+FR-057,Functional requirement,GRP shall support both automatic and authorized manual assignments.,Must,8.6 Department routing and officer assignment,13,Draft - business review; not approved policy
+FR-058,Functional requirement,"GRP shall support Low, Medium, High and Critical priorities.",Must,8.7 Priority and severity management,13,Draft - business review; not approved policy
+FR-059,Functional requirement,"Priority shall consider urgency, public impact and safety implications.",Must,8.7 Priority and severity management,13,Draft - business review; not approved policy
+FR-060,Functional requirement,GRP shall notify appropriate authorities of critical grievances.,Must,8.7 Priority and severity management,13,Draft - business review; not approved policy
+FR-061,Functional requirement,Authorized officers shall be able to revise priority with a reason.,Must,8.7 Priority and severity management,13,Draft - business review; not approved policy
+FR-062,Functional requirement,Priority changes shall trigger review of applicable resolution targets.,Must,8.7 Priority and severity management,13,Draft - business review; not approved policy
+FR-063,Functional requirement,GRP shall recommend a resolution plan for accepted grievances.,Must,9.1 Case planning,14,Draft - business review; not approved policy
+FR-064,Functional requirement,The resolution plan shall identify activities required to address the grievance.,Must,9.1 Case planning,14,Draft - business review; not approved policy
+FR-065,Functional requirement,GRP shall recommend target completion dates for activities.,Must,9.1 Case planning,14,Draft - business review; not approved policy
+FR-066,Functional requirement,GRP shall identify activities requiring field inspections.,Must,9.1 Case planning,14,Draft - business review; not approved policy
+FR-067,Functional requirement,GRP shall identify activities requiring approval or departmental coordination.,Must,9.1 Case planning,14,Draft - business review; not approved policy
+FR-068,Functional requirement,GRP shall identify dependencies between activities.,Should,9.1 Case planning,14,Draft - business review; not approved policy
+FR-069,Functional requirement,Responsible officers shall be able to review and modify recommended plans.,Must,9.1 Case planning,14,Draft - business review; not approved policy
+FR-070,Functional requirement,GRP shall maintain a record of approved plans and subsequent changes.,Must,9.1 Case planning,14,Draft - business review; not approved policy
+FR-071,Functional requirement,GRP shall recommend revised plans when significant delays or new findings arise.,Should,9.1 Case planning,14,Draft - business review; not approved policy
+FR-072,Functional requirement,Each case shall support multiple resolution activities.,Must,9.3 Task management,15,Draft - business review; not approved policy
+FR-073,Functional requirement,Every assigned activity shall have a responsible person or role.,Must,9.3 Task management,15,Draft - business review; not approved policy
+FR-074,Functional requirement,Activities shall have target completion dates.,Must,9.3 Task management,15,Draft - business review; not approved policy
+FR-075,Functional requirement,Officers shall update activity progress.,Must,9.3 Task management,16,Draft - business review; not approved policy
+FR-076,Functional requirement,Officers shall record reasons for blocked or delayed activities.,Must,9.3 Task management,16,Draft - business review; not approved policy
+FR-077,Functional requirement,Supervisors shall be able to review pending and overdue activities.,Must,9.3 Task management,16,Draft - business review; not approved policy
+FR-078,Functional requirement,GRP shall identify activities that may jeopardize overall case resolution.,Must,9.3 Task management,16,Draft - business review; not approved policy
+FR-079,Functional requirement,GRP shall allow authorized officers to add or revise activities.,Must,9.3 Task management,16,Draft - business review; not approved policy
+FR-080,Functional requirement,GRP shall monitor the progress of active cases.,Must,9.4 Proactive case monitoring and officer follow-up,16,Draft - business review; not approved policy
+FR-081,Functional requirement,GRP shall send reminders to officers for pending activities.,Must,9.4 Proactive case monitoring and officer follow-up,16,Draft - business review; not approved policy
+FR-082,Functional requirement,GRP shall request status updates when progress information is missing.,Must,9.4 Proactive case monitoring and officer follow-up,16,Draft - business review; not approved policy
+FR-083,Functional requirement,GRP shall identify cases at risk of missing their resolution targets.,Must,9.4 Proactive case monitoring and officer follow-up,16,Draft - business review; not approved policy
+FR-084,Functional requirement,GRP shall raise alerts when officers fail to respond within approved timeframes.,Must,9.4 Proactive case monitoring and officer follow-up,16,Draft - business review; not approved policy
+FR-085,Functional requirement,GRP shall report overdue activities to authorized supervisors.,Must,9.4 Proactive case monitoring and officer follow-up,16,Draft - business review; not approved policy
+FR-086,Functional requirement,GRP shall summarize case progress and outstanding issues for management.,Must,9.4 Proactive case monitoring and officer follow-up,16,Draft - business review; not approved policy
+FR-087,Functional requirement,GRP shall recommend corrective actions when a case is delayed.,Should,9.4 Proactive case monitoring and officer follow-up,16,Draft - business review; not approved policy
+FR-088,Functional requirement,"GRP shall maintain a history of reminders, responses and alerts.",Must,9.4 Proactive case monitoring and officer follow-up,16,Draft - business review; not approved policy
+FR-089,Functional requirement,All automated follow-ups shall operate within predefined permissions.,Must,9.4 Proactive case monitoring and officer follow-up,16,Draft - business review; not approved policy
+FR-090,Functional requirement,Officers shall be able to record field inspection requirements.,Must,10.1 Field inspection management,16,Draft - business review; not approved policy
+FR-091,Functional requirement,Field inspections shall be linked to the relevant grievance.,Must,10.1 Field inspection management,16,Draft - business review; not approved policy
+FR-092,Functional requirement,"Officers shall record inspection date, findings and observations.",Must,10.1 Field inspection management,16,Draft - business review; not approved policy
+FR-093,Functional requirement,Officers shall be able to provide photographs or supporting evidence.,Must,10.1 Field inspection management,16,Draft - business review; not approved policy
+FR-094,Functional requirement,Inspection findings shall support updates to the resolution plan.,Must,10.1 Field inspection management,16,Draft - business review; not approved policy
+FR-095,Functional requirement,Supervisors shall be able to review inspection outcomes.,Should,10.1 Field inspection management,17,Draft - business review; not approved policy
+FR-096,Functional requirement,Authorized officers shall be able to initiate work orders against grievances.,Must,10.2 Work order management,17,Draft - business review; not approved policy
+FR-097,Functional requirement,Work orders shall identify the required work.,Must,10.2 Work order management,17,Draft - business review; not approved policy
+FR-098,Functional requirement,Work orders shall support estimated costs and responsible service providers.,Should,10.2 Work order management,17,Draft - business review; not approved policy
+FR-099,Functional requirement,Work orders shall follow approved authorization procedures.,Must,10.2 Work order management,17,Draft - business review; not approved policy
+FR-100,Functional requirement,Officers shall update work order progress.,Must,10.2 Work order management,17,Draft - business review; not approved policy
+FR-101,Functional requirement,Work completion shall be recorded against the grievance.,Must,10.2 Work order management,17,Draft - business review; not approved policy
+FR-102,Functional requirement,Cancelled work orders shall have an appropriate reason.,Should,10.2 Work order management,17,Draft - business review; not approved policy
+FR-103,Functional requirement,GRP shall support configurable resolution targets.,Must,11.1 Business purpose,17,Draft - business review; not approved policy
+FR-104,Functional requirement,"SLA targets shall be based on approved department, category and priority rules.",Must,11.1 Business purpose,17,Draft - business review; not approved policy
+FR-105,Functional requirement,GRP shall calculate the applicable resolution due date.,Must,11.1 Business purpose,17,Draft - business review; not approved policy
+FR-106,Functional requirement,Officers shall be able to view remaining resolution time.,Must,11.1 Business purpose,17,Draft - business review; not approved policy
+FR-107,Functional requirement,GRP shall notify officers before applicable SLA deadlines.,Must,11.1 Business purpose,17,Draft - business review; not approved policy
+FR-108,Functional requirement,GRP shall identify SLA breaches.,Must,11.1 Business purpose,17,Draft - business review; not approved policy
+FR-109,Functional requirement,GRP shall initiate approved escalation actions for SLA breaches.,Must,11.1 Business purpose,17,Draft - business review; not approved policy
+FR-110,Functional requirement,Authorized officers shall be able to request justified extensions.,Should,11.1 Business purpose,17,Draft - business review; not approved policy
+FR-111,Functional requirement,GRP shall retain original and revised resolution commitments.,Must,11.1 Business purpose,17,Draft - business review; not approved policy
+FR-112,Functional requirement,GRP shall report SLA performance across departments and jurisdictions.,Must,11.1 Business purpose,17,Draft - business review; not approved policy
+FR-113,Functional requirement,GRP shall support configurable escalation rules.,Must,12.1 Business purpose,19,Draft - business review; not approved policy
+FR-114,Functional requirement,"Escalation rules shall consider department, priority and elapsed time.",Must,12.1 Business purpose,19,Draft - business review; not approved policy
+FR-115,Functional requirement,GRP shall escalate cases to the appropriate supervisory authority.,Must,12.1 Business purpose,19,Draft - business review; not approved policy
+FR-116,Functional requirement,GRP shall support multiple escalation levels.,Must,12.1 Business purpose,19,Draft - business review; not approved policy
+FR-117,Functional requirement,Escalated cases shall include the reason and current progress.,Must,12.1 Business purpose,19,Draft - business review; not approved policy
+FR-118,Functional requirement,Supervisors shall be able to request corrective actions.,Must,12.1 Business purpose,19,Draft - business review; not approved policy
+FR-119,Functional requirement,GRP shall maintain escalation history.,Must,12.1 Business purpose,19,Draft - business review; not approved policy
+FR-120,Functional requirement,GRP shall identify repeated delays requiring management intervention.,Should,12.1 Business purpose,19,Draft - business review; not approved policy
+FR-121,Functional requirement,Authorized officials shall be able to initiate manual escalations.,Must,12.1 Business purpose,19,Draft - business review; not approved policy
+FR-122,Functional requirement,Escalation shall not remove the original officer's accountability unless responsibility is formally transferred.,Must,12.1 Business purpose,19,Draft - business review; not approved policy
+FR-123,Functional requirement,GRP shall identify grievances involving multiple departments.,Must,13.1 Business purpose,20,Draft - business review; not approved policy
+FR-124,Functional requirement,GRP shall identify a lead department responsible for overall coordination.,Must,13.1 Business purpose,20,Draft - business review; not approved policy
+FR-125,Functional requirement,GRP shall identify supporting departments.,Must,13.1 Business purpose,20,Draft - business review; not approved policy
+FR-126,Functional requirement,Each participating department shall have defined responsibilities.,Must,13.1 Business purpose,20,Draft - business review; not approved policy
+FR-127,Functional requirement,GRP shall support department-specific resolution activities.,Must,13.1 Business purpose,20,Draft - business review; not approved policy
+FR-128,Functional requirement,GRP shall monitor dependencies between departments.,Must,13.1 Business purpose,20,Draft - business review; not approved policy
+FR-129,Functional requirement,GRP shall provide a consolidated case status to the citizen.,Must,13.1 Business purpose,20,Draft - business review; not approved policy
+FR-130,Functional requirement,GRP shall identify unresolved departmental dependencies.,Must,13.1 Business purpose,20,Draft - business review; not approved policy
+FR-131,Functional requirement,GRP shall escalate coordination failures to authorized authorities.,Must,13.1 Business purpose,20,Draft - business review; not approved policy
+FR-132,Functional requirement,Overall case closure shall consider all mandatory departmental activities.,Must,13.1 Business purpose,20,Draft - business review; not approved policy
+FR-133,Functional requirement,GRP shall maintain the current status of every registered grievance.,Must,14.3 Status management requirements,23,Draft - business review; not approved policy
+FR-134,Functional requirement,Status changes shall follow approved business transitions.,Must,14.3 Status management requirements,24,Draft - business review; not approved policy
+FR-135,Functional requirement,Status changes shall identify the responsible actor and date.,Must,14.3 Status management requirements,24,Draft - business review; not approved policy
+FR-136,Functional requirement,On Hold status shall require a documented reason.,Must,14.3 Status management requirements,24,Draft - business review; not approved policy
+FR-137,Functional requirement,GRP shall identify grievances remaining On Hold beyond approved limits.,Must,14.3 Status management requirements,24,Draft - business review; not approved policy
+FR-138,Functional requirement,Resolution shall require a documented outcome.,Must,14.3 Status management requirements,24,Draft - business review; not approved policy
+FR-139,Functional requirement,Closure shall follow approved authorization rules.,Must,14.3 Status management requirements,24,Draft - business review; not approved policy
+FR-140,Functional requirement,GRP shall retain the complete status history.,Must,14.3 Status management requirements,24,Draft - business review; not approved policy
+FR-141,Functional requirement,Officers shall record actions taken to resolve grievances.,Must,15.1 Resolution management,24,Draft - business review; not approved policy
+FR-142,Functional requirement,Officers shall provide supporting resolution evidence where required.,Must,15.1 Resolution management,24,Draft - business review; not approved policy
+FR-143,Functional requirement,GRP shall verify that mandatory case activities are completed before allowing closure.,Must,15.1 Resolution management,24,Draft - business review; not approved policy
+FR-144,Functional requirement,GRP shall support supervisory verification for designated grievance categories.,Must,15.1 Resolution management,24,Draft - business review; not approved policy
+FR-145,Functional requirement,Citizens shall receive a clear explanation of the resolution.,Must,15.1 Resolution management,24,Draft - business review; not approved policy
+FR-146,Functional requirement,GRP shall distinguish service restoration from administrative disposal of a grievance.,Must,15.1 Resolution management,24,Draft - business review; not approved policy
+FR-147,Functional requirement,Citizens shall be able to provide feedback on grievance resolution.,Should,15.2 Citizen feedback and reopening,24,Draft - business review; not approved policy
+FR-148,Functional requirement,Citizens shall be able to indicate that an issue remains unresolved.,Must,15.2 Citizen feedback and reopening,24,Draft - business review; not approved policy
+FR-149,Functional requirement,GRP shall support authorized reopening of grievances.,Must,15.2 Citizen feedback and reopening,24,Draft - business review; not approved policy
+FR-150,Functional requirement,Reopening shall require an appropriate reason.,Must,15.2 Citizen feedback and reopening,24,Draft - business review; not approved policy
+FR-151,Functional requirement,GRP shall retain previous resolution information after reopening.,Must,15.2 Citizen feedback and reopening,24,Draft - business review; not approved policy
+FR-152,Functional requirement,GRP shall track the number of times a grievance has been reopened.,Must,15.2 Citizen feedback and reopening,24,Draft - business review; not approved policy
+FR-153,Functional requirement,Repeated reopening shall trigger review under approved rules.,Should,15.2 Citizen feedback and reopening,24,Draft - business review; not approved policy
+FR-154,Functional requirement,GRP shall send notifications for approved grievance events.,Must,16.3 Communication requirements,25,Draft - business review; not approved policy
+FR-155,Functional requirement,Citizen communications shall use clear and understandable language.,Must,16.3 Communication requirements,25,Draft - business review; not approved policy
+FR-156,Functional requirement,GRP shall support communication in approved citizen languages.,Should,16.3 Communication requirements,25,Draft - business review; not approved policy
+FR-157,Functional requirement,Officers shall be able to add internal and citizen-visible comments.,Must,16.3 Communication requirements,25,Draft - business review; not approved policy
+FR-158,Functional requirement,Internal government discussions shall not automatically be visible to citizens.,Must,16.3 Communication requirements,25,Draft - business review; not approved policy
+FR-159,Functional requirement,GRP shall maintain a communication history.,Must,16.3 Communication requirements,26,Draft - business review; not approved policy
+FR-160,Functional requirement,Reminder frequency shall follow approved business rules.,Must,16.3 Communication requirements,26,Draft - business review; not approved policy
+FR-161,Functional requirement,GRP shall identify failed important communications for follow-up.,Should,16.3 Communication requirements,26,Draft - business review; not approved policy
+FR-162,Functional requirement,GRP shall assist citizens in describing grievances.,Must,"17.3 Health, Medical and Family Welfare",28,Draft - business review; not approved policy
+FR-163,Functional requirement,GRP shall provide recommendations based on approved government policies and responsibilities.,Must,"17.3 Health, Medical and Family Welfare",28,Draft - business review; not approved policy
+FR-164,Functional requirement,GRP shall coordinate grievance processing across participating departments.,Must,"17.3 Health, Medical and Family Welfare",28,Draft - business review; not approved policy
+FR-165,Functional requirement,GRP shall recommend appropriate actions to officers and supervisors.,Must,"17.3 Health, Medical and Family Welfare",28,Draft - business review; not approved policy
+FR-166,Functional requirement,GRP shall proactively identify operational risks and delays.,Must,"17.3 Health, Medical and Family Welfare",28,Draft - business review; not approved policy
+FR-167,Functional requirement,GRP shall distinguish recommendations from authorized government decisions.,Must,"17.3 Health, Medical and Family Welfare",28,Draft - business review; not approved policy
+FR-168,Functional requirement,Authorized officials shall be able to override incorrect recommendations.,Must,"17.3 Health, Medical and Family Welfare",28,Draft - business review; not approved policy
+FR-169,Functional requirement,GRP shall provide understandable reasons for significant recommendations.,Must,"17.3 Health, Medical and Family Welfare",28,Draft - business review; not approved policy
+FR-170,Functional requirement,"GRP shall not invent completed activities, evidence or government approvals.",Must,"17.3 Health, Medical and Family Welfare",28,Draft - business review; not approved policy
+FR-171,Functional requirement,GRP shall refer uncertain or sensitive decisions to authorized officials.,Must,"17.3 Health, Medical and Family Welfare",28,Draft - business review; not approved policy
+FR-172,Functional requirement,GRP shall provide role-specific dashboards.,Must,19.6 Dashboard and reporting requirements,31,Draft - business review; not approved policy
+FR-173,Functional requirement,Dashboards shall respect departmental and geographic permissions.,Must,19.6 Dashboard and reporting requirements,31,Draft - business review; not approved policy
+FR-174,Functional requirement,Authorized users shall be able to filter information by department and jurisdiction.,Must,19.6 Dashboard and reporting requirements,31,Draft - business review; not approved policy
+FR-175,Functional requirement,GRP shall provide grievance volume and status reporting.,Must,19.6 Dashboard and reporting requirements,31,Draft - business review; not approved policy
+FR-176,Functional requirement,GRP shall provide SLA compliance reporting.,Must,19.6 Dashboard and reporting requirements,31,Draft - business review; not approved policy
+FR-177,Functional requirement,GRP shall provide officer workload reporting.,Must,19.6 Dashboard and reporting requirements,32,Draft - business review; not approved policy
+FR-178,Functional requirement,GRP shall provide escalation reporting.,Must,19.6 Dashboard and reporting requirements,32,Draft - business review; not approved policy
+FR-179,Functional requirement,GRP shall identify recurring grievance categories.,Must,19.6 Dashboard and reporting requirements,32,Draft - business review; not approved policy
+FR-180,Functional requirement,GRP shall support authorized drill-down from State to local-level information.,Must,19.6 Dashboard and reporting requirements,32,Draft - business review; not approved policy
+FR-181,Functional requirement,GRP shall provide comparative departmental performance reporting.,Must,19.6 Dashboard and reporting requirements,32,Draft - business review; not approved policy
+FR-182,Functional requirement,GRP shall support management summary reports.,Must,19.6 Dashboard and reporting requirements,32,Draft - business review; not approved policy
+FR-183,Functional requirement,GRP shall support approved report exports.,Should,19.6 Dashboard and reporting requirements,32,Draft - business review; not approved policy
+FR-184,Functional requirement,GRP shall identify emerging public service problem areas.,Should,19.6 Dashboard and reporting requirements,32,Draft - business review; not approved policy
+FR-185,Functional requirement,GRP shall support periodic management performance reviews.,Should,19.6 Dashboard and reporting requirements,32,Draft - business review; not approved policy
+FR-186,Functional requirement,GRP shall support administration of government departments.,Must,20.1 Proposed PoC success targets,33,Draft - business review; not approved policy
+FR-187,Functional requirement,GRP shall support administration of geographic jurisdictions.,Must,20.1 Proposed PoC success targets,33,Draft - business review; not approved policy
+FR-188,Functional requirement,GRP shall support administration of officer roles and responsibilities.,Must,20.1 Proposed PoC success targets,33,Draft - business review; not approved policy
+FR-189,Functional requirement,GRP shall support administration of grievance categories and subcategories.,Must,20.1 Proposed PoC success targets,33,Draft - business review; not approved policy
+FR-190,Functional requirement,GRP shall support administration of assignment rules.,Must,20.1 Proposed PoC success targets,34,Draft - business review; not approved policy
+FR-191,Functional requirement,GRP shall support administration of SLA policies.,Must,20.1 Proposed PoC success targets,34,Draft - business review; not approved policy
+FR-192,Functional requirement,GRP shall support administration of escalation policies.,Must,20.1 Proposed PoC success targets,34,Draft - business review; not approved policy
+FR-193,Functional requirement,GRP shall support administration of notification and reminder policies.,Must,20.1 Proposed PoC success targets,34,Draft - business review; not approved policy
+FR-194,Functional requirement,GRP shall support changes in officer availability and responsibility.,Must,20.1 Proposed PoC success targets,34,Draft - business review; not approved policy
+FR-195,Functional requirement,GRP shall support approved changes to departmental service catalogues.,Must,20.1 Proposed PoC success targets,34,Draft - business review; not approved policy
+FR-196,Functional requirement,Changes to significant business policies shall require appropriate authorization.,Must,20.1 Proposed PoC success targets,34,Draft - business review; not approved policy
+FR-197,Functional requirement,GRP shall retain a history of significant policy changes.,Must,20.1 Proposed PoC success targets,34,Draft - business review; not approved policy
+FR-198,Functional requirement,GRP shall restrict access according to approved user responsibilities.,Must,22.2 Business security requirements,34,Draft - business review; not approved policy
+FR-199,Functional requirement,GRP shall restrict access according to departmental and geographic jurisdiction.,Must,22.2 Business security requirements,34,Draft - business review; not approved policy
+FR-200,Functional requirement,GRP shall protect citizen personal information.,Must,22.2 Business security requirements,34,Draft - business review; not approved policy
+FR-201,Functional requirement,GRP shall restrict access to sensitive medical and student information.,Must,22.2 Business security requirements,34,Draft - business review; not approved policy
+FR-202,Functional requirement,GRP shall distinguish internal and citizen-visible information.,Must,22.2 Business security requirements,34,Draft - business review; not approved policy
+FR-203,Functional requirement,GRP shall maintain records of significant business actions.,Must,22.2 Business security requirements,34,Draft - business review; not approved policy
+FR-204,Functional requirement,GRP shall record authorized overrides and their reasons.,Must,22.2 Business security requirements,34,Draft - business review; not approved policy
+FR-205,Functional requirement,GRP shall support approved records retention policies.,Must,22.2 Business security requirements,34,Draft - business review; not approved policy
+FR-206,Functional requirement,GRP shall support authorized audit and investigation activities.,Must,22.2 Business security requirements,34,Draft - business review; not approved policy
+FR-207,Functional requirement,GRP shall prevent unauthorized changes to grievance history.,Must,22.2 Business security requirements,34,Draft - business review; not approved policy
+FR-208,Functional requirement,GRP shall support removal or modification of access when officer responsibilities change.,Must,22.2 Business security requirements,35,Draft - business review; not approved policy
+BR-001,Business rule,A citizen must complete approved verification before official grievance submission.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-002,Business rule,A grievance must satisfy minimum acceptance requirements before registration.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-003,Business rule,Accepted grievances must receive a unique reference number.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-004,Business rule,Citizens are not required to identify the responsible department.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-005,Business rule,Every accepted grievance must have accountable ownership.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-006,Business rule,Assignment must respect departmental responsibility and jurisdiction.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-007,Business rule,Every significant assignment change must be recorded.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-008,Business rule,Priority must be determined according to approved criteria.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-009,Business rule,Critical grievances must receive approved urgent handling.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-010,Business rule,Every applicable grievance must have a resolution commitment.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-011,Business rule,Every assigned case activity must have an accountable owner.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-012,Business rule,Automated reminders must remain within approved permissions.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-013,Business rule,Government expenditure requires authorized approval.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-014,Business rule,On Hold cases must have a documented reason.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-015,Business rule,Transfers must not conceal or erase existing delays.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-016,Business rule,SLA extensions must follow approved authorization rules.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-017,Business rule,Escalation must follow the appropriate departmental hierarchy.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-018,Business rule,Escalation does not automatically remove existing accountability.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-019,Business rule,Multi-department cases must have a lead coordinating department.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-020,Business rule,Supporting departments remain responsible for their assigned activities.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-021,Business rule,Closure must not occur while mandatory resolution activities remain outstanding.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-022,Business rule,Resolution must be supported by appropriate evidence where required.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-023,Business rule,Citizen information must remain protected.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-024,Business rule,Internal comments must not automatically be visible to citizens.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-025,Business rule,Citizens must be informed of significant case outcomes.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-026,Business rule,Reopening must preserve previous case history.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-027,Business rule,Rejection must have an appropriate documented reason.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-028,Business rule,Uncertain or sensitive decisions must receive appropriate human review.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-029,Business rule,Genuine allegations of unlawful activity must not be treated as malicious merely because of their subject matter.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BR-030,Business rule,Automated recommendations must not substitute for statutory government approvals.,,22.3 Audit requirements,36,Draft - business review; not approved policy
+BQR-01,Business quality requirement,Citizens should be able to submit grievances without specialized government knowledge.,,22.3 Audit requirements,37,Draft - business review; not approved policy
+BQR-02,Business quality requirement,Citizen-facing services should be available beyond normal government office hours.,,22.3 Audit requirements,37,Draft - business review; not approved policy
+BQR-03,Business quality requirement,Citizens with limited literacy should be supported through voice or assisted submission.,,22.3 Audit requirements,37,Draft - business review; not approved policy
+BQR-04,Business quality requirement,Citizen communications should be understandable and available in approved languages.,,22.3 Audit requirements,37,Draft - business review; not approved policy
+BQR-05,Business quality requirement,Grievance registration should not require unnecessary waiting.,,22.3 Audit requirements,37,Draft - business review; not approved policy
+BQR-06,Business quality requirement,Officers should have clear visibility into pending responsibilities.,,22.3 Audit requirements,37,Draft - business review; not approved policy
+BQR-07,Business quality requirement,Government information must remain confidential where required.,,22.3 Audit requirements,37,Draft - business review; not approved policy
+BQR-08,Business quality requirement,Significant business decisions must be explainable and auditable.,,22.3 Audit requirements,37,Draft - business review; not approved policy
+BQR-09,Business quality requirement,The service should support citizens with disabilities.,,22.3 Audit requirements,37,Draft - business review; not approved policy
+BQR-10,Business quality requirement,The platform should accommodate additional departments and jurisdictions.,,22.3 Audit requirements,37,Draft - business review; not approved policy
+BQR-11,Business quality requirement,Business operations should continue through approved contingency procedures during service disruptions.,,22.3 Audit requirements,37,Draft - business review; not approved policy
+BQR-12,Business quality requirement,Incorrect automated recommendations must be correctable by authorized officials.,,22.3 Audit requirements,37,Draft - business review; not approved policy
+BQR-13,Business quality requirement,Government leadership reports must use consistent KPI definitions.,,22.3 Audit requirements,37,Draft - business review; not approved policy
+BQR-14,Business quality requirement,"The service must comply with applicable government privacy, accessibility and records policies.",,22.3 Audit requirements,37,Draft - business review; not approved policy
+BQR-15,Business quality requirement,Grievance outcomes should be evaluated for fairness and service effectiveness.,,22.3 Audit requirements,37,Draft - business review; not approved policy
+UC-01,Use case,Register and verify citizen Citizen Verified citizen access,,22.3 Audit requirements,37,Draft - business review; not approved policy
+UC-02,Use case,Submit text grievance Citizen Grievance registered,,22.3 Audit requirements,37,Draft - business review; not approved policy
+UC-03,Use case,Submit voice grievance Citizen Complaint understood and registered,,22.3 Audit requirements,37,Draft - business review; not approved policy
+UC-04,Use case,Submit assisted grievance Assistance operator Citizen complaint registered,,22.3 Audit requirements,37,Draft - business review; not approved policy
+UC-05,Use case,Clarify incomplete grievance Citizen Required information obtained,,22.3 Audit requirements,37,Draft - business review; not approved policy
+UC-06,Use case,Reject invalid submission Authorized reviewer / GRP Invalid request appropriately handled,,22.3 Audit requirements,37,Draft - business review; not approved policy
+UC-07,Use case,Identify duplicate grievance GRP / Reviewer Related cases coordinated,,22.3 Audit requirements,37,Draft - business review; not approved policy
+UC-08,Use case,Identify responsible department GRP Correct departmental ownership,,22.3 Audit requirements,37,Draft - business review; not approved policy
+UC-09,Use case,Assign responsible officer GRP / Supervisor Accountable case owner,,22.3 Audit requirements,37,Draft - business review; not approved policy
+UC-10,Use case,Transfer incorrectly assigned case Officer Corrected assignment,,22.3 Audit requirements,37,Draft - business review; not approved policy
+UC-11,Use case,Generate resolution plan GRP / Officer Actionable case plan,,22.3 Audit requirements,37,Draft - business review; not approved policy
+UC-12,Use case,Review and approve case plan Responsible officer Agreed activities and targets,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-13,Use case,Conduct field inspection Field officer Inspection findings recorded,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-14,Use case,Create work order Authorized officer Required work initiated,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-15,Use case,Update activity progress Officer Current progress available,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-16,Use case,Request officer status update GRP / Supervisor Outstanding information obtained,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-17,Use case,Send activity reminder GRP Officer reminded,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-18,Use case,Identify SLA risk GRP Proactive intervention,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-19,Use case,Escalate overdue case GRP / Supervisor Management intervention,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-20,Use case,Coordinate multiple departments Lead department Coordinated resolution,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-21,Use case,Request SLA extension Officer Authorized deadline decision,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-22,Use case,Place case On Hold Officer Blocker documented,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-23,Use case,Resume blocked case Officer Resolution activities resumed,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-24,Use case,Resolve grievance Officer Resolution recorded,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-25,Use case,Verify resolution Supervisor Outcome verified,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-26,Use case,Close grievance Authorized officer Formal case closure,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-27,Use case,Provide citizen feedback Citizen Satisfaction recorded,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-28,Use case,Reopen grievance | Primary actor: Citizen / Authorized officer | Expected outcome: Further action initiated,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-29,Use case,View officer dashboard Officer Work priorities identified,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-30,Use case,Review district performance District authority Operational issues identified,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-31,Use case,Review State performance State authority Strategic performance reviewed,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-32,Use case,Maintain business policies Administrator Approved rules maintained,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-33,Use case,Review audit history Auditor Decisions and actions traceable,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-34,Use case,Identify recurring service problems | Primary actor: Management | Expected outcome: Systemic improvement opportunities identified,,22.3 Audit requirements,38,Draft - business review; not approved policy
+UC-35,Use case,Handle critical public safety grievance | Primary actor: Authorized authority | Expected outcome: Approved urgent response initiated,,22.3 Audit requirements,38,Draft - business review; not approved policy
+D-01,Open business decision,"Is mobile OTP sufficient, or are additional identity requirements necessary?",,0 of 25 reviewed,42,Draft - business review; not approved policy
+D-02,Open business decision,Which languages must be supported during the PoC?,,0 of 25 reviewed,42,Draft - business review; not approved policy
+D-03,Open business decision,Which channels are mandatory for the initial release?,,0 of 25 reviewed,42,Draft - business review; not approved policy
+D-04,Open business decision,Who can register grievances on behalf of citizens?,,0 of 25 reviewed,42,Draft - business review; not approved policy
+D-05,Open business decision,"Which grievance categories are accepted, redirected or rejected?",,0 of 25 reviewed,42,Draft - business review; not approved policy
+D-06,Open business decision,"How should corruption, abuse, child safety and confidential complaints be handled?",,0 of 25 reviewed,42,Draft - business review; not approved policy
+D-07,Open business decision,"Should duplicate reports be linked, consolidated or independently tracked?",,0 of 25 reviewed,42,Draft - business review; not approved policy
+D-08,Open business decision,What are the official Education and Health reporting hierarchies?,,0 of 25 reviewed,42,Draft - business review; not approved policy
+D-09,Open business decision,Which officer owns each grievance category at each administrative level?,,0 of 25 reviewed,42,Draft - business review; not approved policy
+D-10,Open business decision,"What qualifies as Critical, High, Medium or Low in each department?",,0 of 25 reviewed,42,Draft - business review; not approved policy
+D-11,Open business decision,"What are the official acknowledgement, response and resolution targets?",,0 of 25 reviewed,42,Draft - business review; not approved policy
+D-12,Open business decision,"Do weekends, holidays and On Hold periods count?",,0 of 25 reviewed,42,Draft - business review; not approved policy
+D-13,Open business decision,Which case plans require officer or supervisory approval?,,0 of 25 reviewed,42,Draft - business review; not approved policy
+D-14,Open business decision,How often may GRP request officer updates?,,0 of 25 reviewed,42,Draft - business review; not approved policy
+D-15,Open business decision,Who receives escalations at each level?,,0 of 25 reviewed,42,Draft - business review; not approved policy
+D-16,Open business decision,How is the lead department selected and who resolves disputes?,,0 of 25 reviewed,43,Draft - business review; not approved policy
+D-17,Open business decision,"Who can authorize work, costs and resource commitments?",,0 of 25 reviewed,43,Draft - business review; not approved policy
+D-18,Open business decision,"Which grievance categories require photographs, inspections or other proof?",,0 of 25 reviewed,43,Draft - business review; not approved policy
+D-19,Open business decision,Is citizen confirmation required before closure?,,0 of 25 reviewed,43,Draft - business review; not approved policy
+D-20,Open business decision,What is the permitted reopening period and approval process?,,0 of 25 reviewed,43,Draft - business review; not approved policy
+D-21,Open business decision,"How are leave, transfers, vacancies and temporary assignments handled?",,0 of 25 reviewed,43,Draft - business review; not approved policy
+D-22,Open business decision,"What information can be retained, disclosed and accessed?",,0 of 25 reviewed,43,Draft - business review; not approved policy
+D-23,Open business decision,What information should each leadership level receive?,,0 of 25 reviewed,43,Draft - business review; not approved policy
+D-24,Open business decision,What measurable outcomes determine PoC success?,,0 of 25 reviewed,43,Draft - business review; not approved policy
+D-25,Open business decision,"Will GRP complement, replace or coordinate with existing government grievance channels?",,0 of 25 reviewed,43,Draft - business review; not approved policy
