@@ -154,3 +154,36 @@ Each .git directory remains present and each origin fetch/push URL remains uncha
 5. Create a separately approved Tier 3 application specification before starting runtime functionality.
 
 No commit, push or merge has been performed.
+
+## 13. Outstanding verification corrections (2026-12-05)
+
+This section supersedes earlier test counts and verifier-coverage statements above where they differ. Corrections remain within GRP-001. The verifier is structural: it checks identifiers, reference resolution, required documentation, artifact paths and checksums; it does not establish semantic business correctness.
+
+### Correction outcomes
+
+- `sync_context.py` validates manifest primitive and nested field types before membership, sorting, or digest operations. Malformed `source_state`, `uncommitted_files`, file entries, paths and byte-count values return a manifest validation error and the normal drift exit code rather than an exception.
+- `verify_docs.py` now checks coverage for all 14 engineering requirements, all 10 implementation acceptance criteria and all 15 task definitions, with references checked against definitions in `spec.md` and `tasks.md`. Source/evidence paths are validated; evidence marked pending/not-run may point to an artifact not yet produced. Missing/empty mandatory inventory entries fail. The inventory includes templates, command adapters, specialized agents, runbooks and both regression suites.
+- The traceability map now explicitly links AC-I08. Original source checksum status is printed as PASSED, FAILED or SKIPPED. Missing `_reference` originals are a visible skip; incorrect available source hashes fail.
+- The independent AI agent onboarding knowledge test passed 13/13 orientation questions. This is a knowledge test only. Automatic instruction-loading validation remains pending; Claude Code, Copilot and other untested harnesses are not claimed to have passed.
+- Implementation and verification corrections are complete locally. Human acceptance and merge authorization are pending. No commit, push or merge was made.
+
+### Final commands and results
+
+All four requested commands were run from `GRP_AIENGINE`:
+
+| Command | Exit | Result |
+|---|---:|---|
+| `python -m unittest discover -s tests/scripts -v` | 0 | 21 tests passed; the original 13 regression cases were retained and 8 cases added. |
+| `python scripts/sync_context.py` | 0 | Synchronized 25 canonical context files to GRP_UI and GRP_DB. |
+| `python scripts/sync_context.py --check` | 0 | 25 files match both mirrors; check mode made no changes. |
+| `python scripts/verify_docs.py` | 0 | Required docs, IDs, traceability, definitions, ADR status, links and mirror check passed. Original source checksum verification: PASSED. |
+
+New regression coverage includes malformed manifest field types/nesting, missing AC coverage, missing task coverage, invalid claimed evidence paths, missing/empty mandatory templates, missing originals (checksum status SKIPPED), incorrect checksums (FAILED), and missing/invalid spec/task definitions. These use temporary fixtures and do not simulate failures by altering repository documentation.
+
+During correction, an initial sandboxed unittest attempt exited with fixture-creation permission errors because the default user-profile temp path was unavailable. The requested suite was rerun with temporary fixtures authorized and passed. Intermediate verifier runs exited 1 while its AC definition pattern was being corrected, AC-I08 coverage was added, and shared mirrors were regenerated; the final prescribed verifier run above exited 0. These intermediate failures were corrected and are not outstanding defects.
+
+The no-`_reference` behavior is covered by a regression fixture and reports checksum verification as SKIPPED while retaining a successful structural check when all other inputs are valid. The current workspace contains the original source files, so this final workspace run reports PASSED.
+
+### Final repository status
+
+All repositories remain on `feature/GRP-001-repository-foundation`; no commits were created. The expected modified files are the GRP_AIENGINE verifier, sync script, traceability CSV, regression suites and GRP-001/onboarding documentation, plus the generated traceability mirror in GRP_UI and GRP_DB. Full path-level status is reported in the handoff. Human acceptance and merge authorization remain pending.

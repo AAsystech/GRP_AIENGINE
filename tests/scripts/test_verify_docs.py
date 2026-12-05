@@ -21,7 +21,7 @@ def write_csv(path: Path, fields: list[str], rows: list[dict[str, str]]) -> None
 
 class VerifyDocsTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = tempfile.TemporaryDirectory(dir=ROOT)
         self.path = Path(self.temp.name) / "requirements.csv"
 
     def tearDown(self) -> None:
@@ -73,6 +73,90 @@ class VerifyDocsTests(unittest.TestCase):
         self.assertEqual(fr_ids, {f"FR-{number:03d}" for number in range(1, 209)})
         bo_ids = {item for item in verify.EXPECTED_SOURCE_IDS if item.startswith("BO-")}
         self.assertEqual(bo_ids, {f"BO-{number:02d}" for number in range(1, 17)})
+
+    def test_missing_acceptance_criterion_coverage_is_reported(self) -> None:
+        trace = self.path.with_name("trace.csv")
+        rows = [{"source_id": "BO-01", "implementation_acceptance_criteria": "AC-I01",
+                 "implementation_task": "T-01", "source_artifact": "docs/source.md",
+                 "evidence_artifact": "docs/evidence.md", "evidence_status": "verified"}]
+        write_csv(trace, list(rows[0]), rows)
+        workspace = self.path.parent
+        (workspace / "docs").mkdir(exist_ok=True)
+        (workspace / "docs/source.md").write_text("source")
+        (workspace / "docs/evidence.md").write_text("evidence")
+        spec = workspace / "spec.md"
+        spec.write_text("\n".join(f"- **AC-I{i:02d}**: defined" for i in range(1, 11)))
+        tasks = workspace / "tasks.md"
+        tasks.write_text("\n".join(f"| T-{i:02d} | task" for i in range(1, 16)))
+        issues = verify.validate_trace_coverage(workspace, trace, spec, tasks)
+        self.assertTrue(any("acceptance criterion trace coverage" in issue for issue in issues))
+
+    def test_missing_implementation_task_coverage_is_reported(self) -> None:
+        trace = self.path.with_name("trace.csv")
+        rows = [{"source_id": "BO-01", "implementation_acceptance_criteria": "AC-I01",
+                 "implementation_task": "T-01", "source_artifact": "docs/source.md",
+                 "evidence_artifact": "docs/evidence.md", "evidence_status": "verified"}]
+        write_csv(trace, list(rows[0]), rows)
+        workspace = self.path.parent
+        (workspace / "docs").mkdir(exist_ok=True)
+        (workspace / "docs/source.md").write_text("source")
+        (workspace / "docs/evidence.md").write_text("evidence")
+        spec = workspace / "spec.md"
+        spec.write_text("\n".join(f"- **AC-I{i:02d}**: defined" for i in range(1, 11)))
+        tasks = workspace / "tasks.md"
+        tasks.write_text("\n".join(f"| T-{i:02d} | task" for i in range(1, 16)))
+        issues = verify.validate_trace_coverage(workspace, trace, spec, tasks)
+        self.assertTrue(any("implementation task trace coverage" in issue for issue in issues))
+
+    def test_invalid_claimed_evidence_reference_fails(self) -> None:
+        trace = self.path.with_name("trace.csv")
+        row = {"source_id": "BO-01", "implementation_acceptance_criteria": "AC-I01",
+               "implementation_task": "T-01", "source_artifact": "docs/source.md",
+               "evidence_artifact": "docs/missing.md", "evidence_status": "verified"}
+        write_csv(trace, list(row), [row])
+        workspace = self.path.parent
+        (workspace / "docs").mkdir(exist_ok=True)
+        (workspace / "docs/source.md").write_text("source")
+        spec = workspace / "spec.md"
+        spec.write_text("\n".join(f"- **AC-I{i:02d}**: defined" for i in range(1, 11)))
+        tasks = workspace / "tasks.md"
+        tasks.write_text("\n".join(f"| T-{i:02d} | task" for i in range(1, 16)))
+        self.assertTrue(any("missing artifact" in issue for issue in
+                            verify.validate_trace_coverage(workspace, trace, spec, tasks)))
+
+    def test_mandatory_template_missing_or_empty_fails(self) -> None:
+        repo = Path(self.temp.name) / "GRP_AIENGINE"
+        (repo / "docs/templates").mkdir(parents=True)
+        (repo / "docs/templates/spec.md").write_text(" ")
+        issues = verify.nonempty_file_issues(repo, ["docs/templates/spec.md", "docs/templates/tasks.md"])
+        self.assertEqual(len(issues), 2)
+
+    def test_missing_specification_and_task_definitions_fail(self) -> None:
+        workspace = Path(self.temp.name)
+        trace = workspace / "trace.csv"
+        write_csv(trace, ["source_id"], [])
+        spec, tasks = workspace / "spec.md", workspace / "tasks.md"
+        spec.write_text("No AC definitions")
+        tasks.write_text("No task definitions")
+        issues = verify.validate_trace_coverage(workspace, trace, spec, tasks)
+        self.assertTrue(any("spec implementation acceptance criteria" in issue for issue in issues))
+        self.assertTrue(any("task definitions" in issue for issue in issues))
+
+    def test_missing_original_documents_are_explicitly_skipped(self) -> None:
+        register = self.path.with_name("register.md")
+        register.write_text("| `_reference/original.pdf` | PDF | N/A | N/A | 3 | `" + "0"*64 + "` | source |\n")
+        state, issues = verify.verify_source_checksums(Path(self.temp.name), register)
+        self.assertEqual((state, issues), ("SKIPPED", []))
+
+    def test_incorrect_original_source_checksum_fails(self) -> None:
+        workspace = Path(self.temp.name)
+        (workspace / "_reference").mkdir()
+        (workspace / "_reference/original.pdf").write_bytes(b"abc")
+        register = workspace / "register.md"
+        register.write_text("| `_reference/original.pdf` | PDF | N/A | N/A | 3 | `" + "0"*64 + "` | source |\n")
+        state, issues = verify.verify_source_checksums(workspace, register)
+        self.assertEqual(state, "FAILED")
+        self.assertTrue(any("SHA-256 mismatch" in issue for issue in issues))
 
 
 if __name__ == "__main__":

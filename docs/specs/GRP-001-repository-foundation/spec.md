@@ -1,7 +1,7 @@
 # GRP-001: AI-First Repository Foundation
 
 **Review:** Architecture review approved with corrections; this revision incorporates them.  
-**Implementation status:** Approved; implementation in progress on the approved local feature branches.  
+**Implementation status:** Foundation implemented; GRP-001 verification corrections completed locally on the approved feature branches; human acceptance and merge authorization pending.  
 **Tier:** 3 — foundational engineering.  
 **Canonical shared-context owner:** GRP_AIENGINE.  
 **Scope:** Documentation, repository instructions, templates, repository hygiene, Python standard-library documentation sync/check scripts, and onboarding verification only.
@@ -75,6 +75,10 @@ These are future criteria, not claims of completion.
 - **AC-I08:** Every implementation task has requirement refs, dependencies, artifacts, objective verification, status and completion evidence; unchecked until verified.
 - **AC-I09:** Engineering playbook contains explicit DoR and DoD, onboarding scenario and human approval boundaries.
 - **AC-I10:** Documentation verification outputs, repository states and limitations are recorded accurately; no commit/push/merge.
+
+### Verification correction scope
+
+This approved correction pass hardens malformed sync-manifest validation; closes structural traceability coverage for all 14 engineering requirements, 10 implementation acceptance criteria and 15 task definitions; checks referenced artifacts and mandatory documentation; and records original-source checksum status explicitly. Automated verification is structural evidence only and does not establish semantic business correctness. An independent agent knowledge test passed all 13 orientation questions; this is distinct from automatic instruction-loading validation, which remains pending for untested harnesses.
 
 ## Out of scope
 

@@ -16,7 +16,7 @@ import sync_context as sync  # noqa: E402
 
 class SyncContextTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = tempfile.TemporaryDirectory(dir=ROOT)
         self.workspace = Path(self.temp.name)
         self.source = self.workspace / "GRP_AIENGINE"
         self.source.mkdir()
@@ -95,6 +95,26 @@ class SyncContextTests(unittest.TestCase):
         result = self.run_sync("--check")
         self.assertEqual(result.returncode, sync.EXIT_DRIFT)
         self.assertIn("integrity_sha256 mismatch", result.stderr)
+
+    def test_malformed_manifest_nested_fields_return_validation_error(self) -> None:
+        self.assertEqual(self.run_sync().returncode, 0)
+        path = self.workspace / "GRP_UI/docs/shared/manifest.json"
+        base = json.loads(path.read_text())
+        mutations = [
+            lambda m: m.update(source_state=[]),
+            lambda m: m.update(uncommitted_files=[{}]),
+            lambda m: m.update(uncommitted_files="bad"),
+            lambda m: m["files"].__setitem__(0, []),
+            lambda m: m["files"].__setitem__(0, {"path": [], "sha256": "0" * 64, "bytes": 1}),
+            lambda m: m["files"].__setitem__(0, {"path": sync.ALLOWLIST[0], "sha256": "0" * 64, "bytes": True}),
+        ]
+        for mutate in mutations:
+            manifest = json.loads(json.dumps(base))
+            mutate(manifest)
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            result = self.run_sync("--check")
+            self.assertEqual(result.returncode, sync.EXIT_DRIFT)
+            self.assertIn("manifest", result.stderr.lower())
 
     def test_line_endings_normalize_to_lf(self) -> None:
         a = sync.normalized_content(b"one\r\ntwo\rthree\n", "fixture")

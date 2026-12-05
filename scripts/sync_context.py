@@ -194,6 +194,12 @@ def validate_manifest(manifest: object) -> tuple[dict | None, str | None]:
     }
     if set(manifest) != required:
         return None, "manifest fields do not match schema version 2"
+    # Validate primitive types before comparisons, set membership, sorting, or hashing.
+    if type(manifest["schema_version"]) is not int:
+        return None, "schema_version must be an integer"
+    for field in ("canonical_repository", "digest_algorithm", "normalization"):
+        if not isinstance(manifest[field], str):
+            return None, f"{field} must be a string"
     if manifest["schema_version"] != 2 or manifest["canonical_repository"] != "GRP_AIENGINE":
         return None, "unsupported manifest schema or canonical repository"
     if manifest["digest_algorithm"] != ALGORITHM or manifest["normalization"] != NORMALIZATION:
@@ -203,10 +209,16 @@ def validate_manifest(manifest: object) -> tuple[dict | None, str | None]:
     if not isinstance(manifest["files"], list):
         return None, "manifest files must be an array"
     expected_paths = list(ALLOWLIST)
-    actual_paths = [item.get("path") for item in manifest["files"] if isinstance(item, dict)]
+    if any(not isinstance(item, dict) for item in manifest["files"]):
+        return None, "manifest files must contain objects"
+    actual_paths = [item.get("path") for item in manifest["files"]]
+    if any(not isinstance(path, str) for path in actual_paths):
+        return None, "manifest file paths must be strings"
     if actual_paths != expected_paths or len(actual_paths) != len(manifest["files"]):
         return None, "manifest file list is incomplete, duplicated, or out of canonical order"
     for item in manifest["files"]:
+        if not isinstance(item.get("path"), str) or type(item.get("bytes")) is not int:
+            return None, "manifest file path must be a string and bytes must be an integer"
         if set(item) != {"path", "sha256", "bytes"}:
             return None, "invalid manifest file entry"
         if not isinstance(item["sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", item["sha256"]):
@@ -218,9 +230,11 @@ def validate_manifest(manifest: object) -> tuple[dict | None, str | None]:
         return None, "invalid source_revision provenance"
     state = manifest["source_state"]
     uncommitted = manifest["uncommitted_files"]
-    if state not in {"clean", "uncommitted", "unavailable"} or not isinstance(uncommitted, list):
+    if not isinstance(state, str) or state not in {"clean", "uncommitted", "unavailable"}:
+        return None, "source_state must be clean, uncommitted, or unavailable"
+    if not isinstance(uncommitted, list) or any(not isinstance(item, str) for item in uncommitted):
         return None, "invalid source provenance state"
-    if uncommitted != sorted(set(uncommitted)) or any(item not in ALLOWLIST for item in uncommitted):
+    if len(uncommitted) != len(set(uncommitted)) or uncommitted != sorted(uncommitted) or any(item not in ALLOWLIST for item in uncommitted):
         return None, "invalid uncommitted_files provenance"
     if state == "unavailable" and rev is not None:
         return None, "unavailable provenance cannot contain a revision"
@@ -229,6 +243,8 @@ def validate_manifest(manifest: object) -> tuple[dict | None, str | None]:
     if state == "uncommitted" and not uncommitted:
         return None, "uncommitted provenance requires at least one path"
     integrity = manifest["integrity_sha256"]
+    if not isinstance(integrity, str):
+        return None, "integrity_sha256 must be a string"
     if not isinstance(integrity, str) or digest(canonical_json(manifest_payload(manifest))) != integrity:
         return None, "manifest integrity_sha256 mismatch"
     return manifest, None

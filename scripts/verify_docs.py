@@ -24,6 +24,16 @@ REQUIRED_ROOT = {
         "docs/specs/GRP-001-repository-foundation/plan.md",
         "docs/specs/GRP-001-repository-foundation/tasks.md",
         "docs/specs/GRP-001-repository-foundation/verification.md",
+        "docs/templates/spec.md", "docs/templates/plan.md", "docs/templates/tasks.md",
+        "docs/templates/adr.md", "docs/templates/policy-decision.md", "docs/templates/eval-case.json",
+        "docs/commands/README.md", "docs/agents/README.md", "docs/runbooks/README.md",
+        "docs/runbooks/shared-context.md", "tests/scripts/test_sync_context.py",
+        "tests/scripts/test_verify_docs.py",
+        ".claude/commands/context.md", ".claude/commands/specify.md", ".claude/commands/plan.md",
+        ".claude/commands/test-first.md", ".claude/commands/implement-task.md", ".claude/commands/verify.md",
+        ".claude/commands/review.md", ".claude/commands/handoff.md", ".claude/commands/learn.md",
+        ".claude/agents/spec-analyst.md", ".claude/agents/architecture-reviewer.md",
+        ".claude/agents/security-reviewer.md", ".claude/agents/verification-reviewer.md",
     ],
     "GRP_UI": [
         "AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md",
@@ -243,6 +253,98 @@ def task_identifier_issues(path: Path) -> list[str]:
     return issues
 
 
+def nonempty_file_issues(repo: Path, paths: list[str]) -> list[str]:
+    issues = []
+    for rel in paths:
+        path = repo / rel
+        try:
+            if not path.is_file() or not path.read_text(encoding="utf-8").strip():
+                issues.append(f"mandatory documentation missing or empty: {repo.name}/{rel}")
+        except (OSError, UnicodeError) as exc:
+            issues.append(f"mandatory documentation unreadable: {repo.name}/{rel}: {exc}")
+    return issues
+
+
+def validate_trace_coverage(workspace: Path, trace_path: Path, spec_path: Path, tasks_path: Path) -> list[str]:
+    issues = []
+    try:
+        with trace_path.open(encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        spec = spec_path.read_text(encoding="utf-8")
+        tasks = tasks_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError, csv.Error) as exc:
+        return [f"cannot validate traceability definitions: {exc}"]
+    defined_req = set(re.findall(r"(?m)^\|\s*(REQ-001-\d{2})\b", spec))
+    defined_ac = set(re.findall(r"(?m)^- \*\*(AC-I\d{2}):\*\*", spec))
+    defined_tasks = set(re.findall(r"(?m)^\|\s*(T-\d{2})\s", tasks))
+    issues.extend(exact_set_issue("spec engineering requirements", defined_req, EXPECTED_ENGINEERING_IDS))
+    issues.extend(exact_set_issue("spec implementation acceptance criteria", defined_ac, EXPECTED_AC_IDS))
+    issues.extend(exact_set_issue("task definitions", defined_tasks, EXPECTED_TASK_IDS))
+    covered_ac, covered_tasks = set(), set()
+    for row in rows:
+        sid = row.get("source_id", "")
+        ac = set(re.findall(r"\bAC-I\d{2}\b", row.get("implementation_acceptance_criteria", "")))
+        task = set(re.findall(r"\bT-\d{2}\b", row.get("implementation_task", "")))
+        req = set(re.findall(r"\bREQ-001-\d{2}\b", row.get("engineering_requirement_refs", "")))
+        if not req <= defined_req:
+            issues.append(f"traceability.csv references undefined engineering requirements for {sid}: {sorted(req-defined_req)}")
+        if not ac <= defined_ac:
+            issues.append(f"traceability.csv references undefined acceptance criteria for {sid}: {sorted(ac-defined_ac)}")
+        if not task <= defined_tasks:
+            issues.append(f"traceability.csv references undefined tasks for {sid}: {sorted(task-defined_tasks)}")
+        covered_ac |= ac
+        covered_tasks |= task
+        for field in ("source_artifact", "evidence_artifact"):
+            value = row.get(field, "").strip()
+            for raw in re.split(r"[;,]", value):
+                ref = raw.strip().strip("`")
+                if not ref or ref.lower() in {"none", "n/a"}:
+                    continue
+                # References to the original supplied source set may be absent in a clean clone;
+                # their checksums are reported separately as skipped.
+                if ref.startswith("_reference/") and not (workspace / ref).exists():
+                    continue
+                artifact = workspace / ref
+                if not artifact.is_file() and (workspace / "GRP_AIENGINE" / ref).is_file():
+                    artifact = workspace / "GRP_AIENGINE" / ref
+                if not artifact.is_file():
+                    pending = row.get("evidence_status", "").lower()
+                    if field == "evidence_artifact" and any(word in pending for word in ("pending", "not run", "not executed")):
+                        continue
+                    issues.append(f"traceability.csv {field} for {sid} points to missing artifact: {ref}")
+    issues.extend(exact_set_issue("acceptance criterion trace coverage", covered_ac, EXPECTED_AC_IDS))
+    issues.extend(exact_set_issue("implementation task trace coverage", covered_tasks, EXPECTED_TASK_IDS))
+    return issues
+
+
+def verify_source_checksums(workspace: Path, register: Path) -> tuple[str, list[str]]:
+    issues, missing = [], False
+    try:
+        lines = register.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError) as exc:
+        return "FAILED", [f"cannot read source register: {exc}"]
+    for line in lines:
+        if not line.startswith("| `_reference/"):
+            continue
+        cells = [cell.strip().strip("`") for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 7:
+            continue
+        rel, byte_count, expected_hash = cells[0].replace("_reference/", "", 1), cells[4], cells[5]
+        source = workspace / "_reference" / rel
+        if not source.is_file():
+            missing = True
+            continue
+        try:
+            data = source.read_bytes()
+            if len(data) != int(byte_count):
+                issues.append(f"source byte count mismatch: _reference/{rel}")
+            if hashlib.sha256(data).hexdigest() != expected_hash.lower():
+                issues.append(f"source SHA-256 mismatch: _reference/{rel}")
+        except (OSError, ValueError) as exc:
+            issues.append(f"cannot verify source _reference/{rel}: {exc}")
+    return ("FAILED" if issues else "SKIPPED" if missing else "PASSED"), issues
+
+
 def verify_workspace(workspace: Path) -> list[str]:
     issues = []
     for name, required in REQUIRED_ROOT.items():
@@ -253,6 +355,8 @@ def verify_workspace(workspace: Path) -> list[str]:
         for rel in required:
             if not (repo / rel).is_file():
                 issues.append(f"missing required file: {name}/{rel}")
+        if name == "GRP_AIENGINE":
+            issues.extend(nonempty_file_issues(repo, required))
         issues.extend(f"{name}: {item}" for item in check_links(repo))
 
     ai = workspace / "GRP_AIENGINE"
@@ -279,30 +383,9 @@ def verify_workspace(workspace: Path) -> list[str]:
 
     register = ai / "docs/requirements/source-register.md"
     if register.is_file():
-        source_rows = []
-        try:
-            lines = register.read_text(encoding="utf-8").splitlines()
-        except (OSError, UnicodeError) as exc:
-            issues.append(f"cannot read source register: {exc}")
-            lines = []
-        for line in lines:
-            if not line.startswith("| `_reference/"):
-                continue
-            cells = [cell.strip().strip("`") for cell in line.strip().strip("|").split("|")]
-            if len(cells) >= 7:
-                source_rows.append((cells[0].replace("_reference/", "", 1), cells[4], cells[5]))
-        for rel, byte_count, expected_hash in source_rows:
-            source = workspace / "_reference" / rel
-            if not source.is_file():
-                continue
-            try:
-                data = source.read_bytes()
-                if len(data) != int(byte_count):
-                    issues.append(f"source byte count mismatch: _reference/{rel}")
-                if hashlib.sha256(data).hexdigest() != expected_hash.lower():
-                    issues.append(f"source SHA-256 mismatch: _reference/{rel}")
-            except (OSError, ValueError) as exc:
-                issues.append(f"cannot verify source _reference/{rel}: {exc}")
+        checksum_state, checksum_issues = verify_source_checksums(workspace, register)
+        issues.extend(checksum_issues)
+        print(f"Original source checksum verification: {checksum_state}" + (" (one or more originals unavailable)." if checksum_state == "SKIPPED" else "."))
 
     spec_path = ai / "docs/specs/GRP-001-repository-foundation/spec.md"
     tasks_path = ai / "docs/specs/GRP-001-repository-foundation/tasks.md"
@@ -315,6 +398,7 @@ def verify_workspace(workspace: Path) -> list[str]:
     except (OSError, UnicodeError) as exc:
         issues.append(f"cannot read spec acceptance criteria: {exc}")
     issues.extend(task_identifier_issues(tasks_path))
+    issues.extend(validate_trace_coverage(workspace, trace_path, spec_path, tasks_path))
 
     sync = ai / "scripts/sync_context.py"
     if sync.is_file():
