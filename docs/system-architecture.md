@@ -31,15 +31,15 @@ Key differentiators: intelligent case management and multi-department coordinati
 
 | BRD decisions | Approval owner | Blocks |
 |---|---|---|
-| D-01–04 identity, languages, channels, assistance | PO, citizen services, governance | real-user intake |
-| D-05–07 eligibility, sensitivity, duplicates | BA, legal, department leads | acceptance/redirect/review policies |
-| D-08–10 roles, jurisdiction, priority | department leads | automatic routing/priority |
-| D-11–12 SLA targets/calendar | departmental authority | production deadlines |
-| D-13–15 plan approvals, reminders, escalation | operations supervisors | proactive execution |
-| D-16–17 coordination and work orders | cross-department authority | lead selection, resource approvals |
-| D-18–21 evidence, closure, reopening, availability | departmental authority | lifecycle rules |
-| D-22–23 privacy/retention/reporting | legal/security, leadership | real citizen data and dashboards |
-| D-24–25 acceptance and legacy channel integration | sponsor, PO | rollout and cutover |
+| D-01?04 identity, languages, channels, assistance | PoC direction recorded by project owner | OTP provider; assisted submission deferred |
+| D-05?07 eligibility, sensitivity, duplicates | PoC direction recorded by project owner | authorized criteria, detailed safeguards and matching behavior |
+| D-08?10 roles, jurisdiction, priority | PoC direction recorded by project owner | inspect existing data; validate rule/data completeness |
+| D-11?12 SLA targets/calendar | PoC direction recorded by project owner | fixed resolution SLAs deferred; calendar source/timezone pending |
+| D-13?15 plans, reminders, escalation | PoC direction recorded by project owner | approval roles, schedule details and escalation edge cases |
+| D-16?17 coordination and work orders | PoC direction recorded by project owner | responsibility data and authorization permissions |
+| D-18?21 evidence, closure, reopening, availability | PoC direction recorded by project owner | applicable evidence, reopening limits, availability completeness |
+| D-22?23 privacy/retention/reporting | PoC direction recorded by project owner | detailed privacy/retention policy deferred; role/KPI details |
+| D-24?25 acceptance and existing-system integration | deliberately deferred to project owner after testing/PoC | thresholds and replace/complement/integrate decision |
 
 Keep a decision register with ID, owner, options, effective date, evidence, status. Synthetic fixtures explicitly labelled DEMO may unblock foundation testing, never be treated as approved policy. Resolve the tension between immediate acceptance and eventual assignment with an approved accountable intake/coordination queue. Clarify handling of mandatory priority before classification; do not invent a default severity. The BRD lists 126 PR positions, not verified staff.
 
@@ -316,4 +316,4 @@ Phases 2–6 are future business implementation, not authorized now. No calendar
 - Coding-agent instructions: https://code.visualstudio.com/docs/agents/reference/custom-instructions-reference
 - Government cloud context: https://cem.nic.in/index.php/content/index/meghraj-cloud
 
-These external references are background sources; they do not establish GRP compliance, selected versions, tested compatibility or cloud procurement eligibility. This architecture review package was prepared without live GitHub or production access. GRP-001 has since inspected the local clones and source schema without executing it. No dependencies, migrations, business functionality, active CI or application runtime have been installed or initialized. Repository foundation artifacts are documentation and examples, not functioning application code.
+These external references are background sources; they do not establish GRP compliance, selected versions, tested compatibility or cloud procurement eligibility. This architecture review package was prepared without live GitHub or production access. GRP-001 inspected the local clones and schema snapshot without executing it. The project owner has since confirmed the snapshot represents the existing PostgreSQL database. Deployed-schema compatibility and reference-data completeness remain unverified. No dependencies, migrations, business functionality, active CI or application runtime have been installed or initialized. Repository foundation artifacts are documentation and examples, not functioning application code. GRP-001 is complete; the next recommended application task is DEV-01 and requires separate human approval.

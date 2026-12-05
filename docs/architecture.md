@@ -13,14 +13,14 @@ Shared context has a single source in GRP_AIENGINE and generated/checksummed mir
 The architecture package proposes a modular Python backend, bounded LangGraph workflows, PostgreSQL with Liquibase-owned database changes, and Expo/React Native/TypeScript UI. It favors deterministic domain rules, human-authorized government decisions, AI recommendations with review, auditable lifecycle history, idempotent registration, and post-acceptance asynchronous follow-up. These are owner-approved technical directions as recorded by ADR-001–012; they do not establish compatible versions, production readiness, or validation results. No code/runtime is initialized by GRP-001.
 
 ## Business scope evidence
-The draft BRD describes a PoC for three Andhra Pradesh departments (Panchayati Raj/Rural Development, Education, and Health/Medical/Family Welfare) and selected regions. Departmental catalogues, Education/Health hierarchies, service mappings, priorities, SLAs, authorization, and handling rules remain subject to business validation. See `docs/requirements/requirements.md` and `open-decisions.md`.
+The draft BRD describes a PoC for three Andhra Pradesh departments (Panchayati Raj/Rural Development, Education, and Health/Medical/Family Welfare) and selected regions. Project-owner-approved PoC directions for D-01–D-25 are recorded in `docs/requirements/open-decisions.md`; they supplement, and do not amend, the draft BRD or constitute formal government policy. Implementation details, detailed policy, security and government approvals remain pending as recorded there. The project owner confirms `schema.sql` is a snapshot of the existing PostgreSQL database, not a proposed greenfield schema. Its deployed compatibility and reference-data completeness remain unverified. Future database work must inspect and evolve existing objects incrementally under GRP_DB ownership. See `docs/requirements/requirements.md` and `open-decisions.md`.
 
 ## Design boundaries
 - Domain policy and access enforcement are deterministic and tied to approved policy versions.
 - AI outputs are recommendations, structured and validated; they do not authorize rejection, expenditure, statutory acts, case closure, or overrides.
 - The original complaint and decision history remain traceable; uncertain/sensitive cases require authorized review under approved policy.
-- DB schema is owned by GRP_DB; AIENGINE must not create schema automatically or become a competing migration owner.
+- DB schema is owned by GRP_DB; AIENGINE must not create schema automatically or become a competing migration owner. Preserve existing data and compatible objects; validate the deployed schema and migration history before any approved baseline or incremental migration.
 - No cloud, identity provider, model vendor or production hosting has been selected by this document.
 
 ## Source
-Detailed proposal and trade-offs: `GRP_foundation_review/ARCHITECTURE.md` (review package v0.1). ADR records in `docs/adr/` are canonical for decisions.
+Detailed proposal and trade-offs: `GRP_foundation_review/ARCHITECTURE.md` (review package v0.1). ADR records in `docs/adr/` are canonical for technical direction; approved PoC business directions and remaining details are in `docs/requirements/open-decisions.md`. GRP-001 foundation work is complete; subsequent work follows its separately approved feature spec and branch.
