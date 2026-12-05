@@ -2,11 +2,11 @@
 
 **v0.1 | Direction approved by project owner 2026-11-29; validation and government approvals pending**
 
-Decision status: the project owner approved the overall technical direction represented by ADR-001 through ADR-012 on 2026-11-29. This does not complete technology validation exercises or select/approve cloud, hosting, identity or model providers; government business policy and security/privacy approvals remain pending. The supplied BRD v1.0 is a draft, not approved government policy. No business functionality or production migrations are implemented by this package. All values, thresholds, calendars, jurisdictions, channels, hierarchies, role mappings, KPI/SLO targets, evaluation sizes and provider examples in this proposal are illustrative recommendations unless separately approved by the responsible authority. In particular, D-01 through D-25 remain open; none of this document supplies their answers.
+Decision status: the project owner approved the overall technical direction represented by ADR-001 through ADR-012 on 2026-11-29. This does not complete technology validation or select/approve cloud, hosting, identity or model providers. The BRD v1.0 remains a draft and is not approved government policy. Project-owner-approved PoC directions for D-01 through D-25 supplement the BRD and are recorded in `docs/requirements/open-decisions.md`; they are not formal government policy approvals. Fixed resolution SLA targets are deferred. Working-day exclusions and five-working-day escalation are approved PoC directions, with implementation details still pending. Government, security and privacy approvals, and technology validation remain pending as applicable. Other values and examples in this proposal remain illustrative unless separately approved.
 
 ## 1. Scope, evidence and architectural drivers
 
-Sources: `GRP_BRD.pdf` (47 pages), `schema.sql` (PostgreSQL 17.8 schema-only dump), `# GRP Application — prompt.txt` (17 requested deliverables). The BRD §35 identifies established direction: verified submission, screening before acceptance, prompt ticket creation, accountable routing, planning, reminders, escalation, and leadership dashboards. §34 sign-off is pending. 3 departments, 3 districts, 9 mandals, 25 Gram Panchayats; 16 BO, 208 FR, 30 BR, 15 BQR, 35 UC, 25 UAT, 25 pending BA decisions. Telugu/English, exact SLA numbers, hierarchies, channels and targets are proposed. No new Aadhaar requirement, clinical advice, emergency replacement, procurement or payroll scope. Policy authority belongs to government stakeholders.
+Sources: `GRP_BRD.pdf` (47 pages), `schema.sql` (PostgreSQL schema-only snapshot of the existing database, as confirmed by the project owner), and `# GRP Application - prompt.txt` (17 requested deliverables). The BRD Section 35 identifies established direction: verified submission, screening before acceptance, prompt ticket creation, accountable routing, planning, reminders, escalation and leadership dashboards. Section 34 sign-off remains pending. The inventory contains 16 BO, 208 FR, 30 BR, 15 BQR, 35 UC and 25 UAT scenarios. PoC directions for all 25 decision topics are recorded in `docs/requirements/open-decisions.md`; exact resolution SLA targets are deferred, Telugu/English and web/mobile are approved PoC scope, and hierarchy/reference-data completeness remains unverified. No new Aadhaar requirement, clinical advice, emergency replacement, procurement or payroll scope. The database snapshot is not a verified deployed schema; policy authority remains with government stakeholders.
 
 | FR range | Module / evidence |
 |---|---|
@@ -25,21 +25,21 @@ Sources: `GRP_BRD.pdf` (47 pages), `schema.sql` (PostgreSQL 17.8 schema-only dum
 | 186–197 | administration; approved versioned policies |
 | 198–208 | authorization, audit; restricted data, retention, override history |
 
-Key differentiators: intelligent case management and multi-department coordination, not chat. FR-039–045 require prompt registration after screening; no AI classification/planning chain should block acknowledgement after acceptance. FR-167–171 distinguish recommendation and authorized decision. BR-021 prohibits closure with mandatory work outstanding; authorized exemptions must be recorded and governed. FR-199–202 demand scoped access. BQR-02/03/05/09/11/14 require availability, assisted voice, speed, accessibility, contingencies and approved compliance. All 25 UAT scenarios are required for PoC acceptance planning; `traceability.csv` maps them to candidate verification.
+Key differentiators: intelligent case management and multi-department coordination, not chat. FR-039–045 require prompt registration after screening; no AI classification/planning chain should block acknowledgement after acceptance. FR-167–171 distinguish recommendation and authorized decision. BR-021 prohibits closure with mandatory work outstanding; authorized exemptions must be recorded and governed. FR-199–202 demand scoped access. BQR-02/03/05/09/11/14 require availability, assisted voice, speed, accessibility, contingencies and approved compliance. All 25 UAT scenarios remain candidates and have not been executed; `uat-traceability.csv` retains their candidate mappings. Fixed-SLA warning/breach portions are deferred with fixed resolution targets; the separate five-working-day escalation direction remains in PoC scope.
 
 ### Business blockers and owners
 
 | BRD decisions | Approval owner | Blocks |
 |---|---|---|
-| D-01–04 identity, languages, channels, assistance | PO, citizen services, governance | real-user intake |
-| D-05–07 eligibility, sensitivity, duplicates | BA, legal, department leads | acceptance/redirect/review policies |
-| D-08–10 roles, jurisdiction, priority | department leads | automatic routing/priority |
-| D-11–12 SLA targets/calendar | departmental authority | production deadlines |
-| D-13–15 plan approvals, reminders, escalation | operations supervisors | proactive execution |
-| D-16–17 coordination and work orders | cross-department authority | lead selection, resource approvals |
-| D-18–21 evidence, closure, reopening, availability | departmental authority | lifecycle rules |
-| D-22–23 privacy/retention/reporting | legal/security, leadership | real citizen data and dashboards |
-| D-24–25 acceptance and legacy channel integration | sponsor, PO | rollout and cutover |
+| D-01–D-04 identity, languages, channels, assistance | PoC direction recorded by project owner | OTP provider pending; assisted submission deferred |
+| D-05–D-07 eligibility, sensitivity, duplicates | PoC direction recorded by project owner | authorized screening criteria, detailed safeguards and duplicate matching details |
+| D-08–D-10 hierarchy, officer responsibility, priority | PoC direction recorded by project owner | inspect existing data; validate completeness and priority rules |
+| D-11–D-12 SLA targets and calendar | PoC direction recorded by project owner | fixed resolution SLA targets deferred; working-day exclusions approved; holiday source/timezone pending |
+| D-13–D-15 plan review, reminders and escalation | PoC direction recorded by project owner | approval roles, reminder schedule and escalation edge cases |
+| D-16–D-17 coordination and work orders | PoC direction recorded by project owner | responsibility data and authorization permissions |
+| D-18–D-21 evidence, closure, reopening and availability | PoC direction recorded by project owner | evidence rules, reopening limits and availability completeness |
+| D-22–D-23 privacy/retention and reporting | PoC direction recorded by project owner | detailed privacy/retention policy deferred; role/KPI details pending |
+| D-24–D-25 acceptance and existing-system integration | deliberately deferred to project owner after testing/PoC | acceptance thresholds and replace/complement/integrate decision |
 
 Keep a decision register with ID, owner, options, effective date, evidence, status. Synthetic fixtures explicitly labelled DEMO may unblock foundation testing, never be treated as approved policy. Resolve the tension between immediate acceptance and eventual assignment with an approved accountable intake/coordination queue. Clarify handling of mandatory priority before classification; do not invent a default severity. The BRD lists 126 PR positions, not verified staff.
 
@@ -316,4 +316,4 @@ Phases 2–6 are future business implementation, not authorized now. No calendar
 - Coding-agent instructions: https://code.visualstudio.com/docs/agents/reference/custom-instructions-reference
 - Government cloud context: https://cem.nic.in/index.php/content/index/meghraj-cloud
 
-These external references are background sources; they do not establish GRP compliance, selected versions, tested compatibility or cloud procurement eligibility. This architecture review package was prepared without live GitHub or production access. GRP-001 has since inspected the local clones and source schema without executing it. No dependencies, migrations, business functionality, active CI or application runtime have been installed or initialized. Repository foundation artifacts are documentation and examples, not functioning application code.
+These external references are background sources; they do not establish GRP compliance, selected versions, tested compatibility or cloud procurement eligibility. This architecture review package was prepared without live GitHub or production access. GRP-001 inspected the local clones and schema snapshot without executing it. The project owner has since confirmed the snapshot represents the existing PostgreSQL database. Deployed-schema compatibility and reference-data completeness remain unverified. No dependencies, migrations, business functionality, active CI or application runtime have been installed or initialized. Repository foundation artifacts are documentation and examples, not functioning application code. GRP-001 is complete; the next recommended application task is DEV-01 and requires separate human approval.

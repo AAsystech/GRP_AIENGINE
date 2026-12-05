@@ -9,7 +9,7 @@ Canonical index of source identifiers from the draft BRD. Full extracted source 
 - 15 business quality requirements: BQR-01–BQR-15.
 - 35 business use cases: UC-01–UC-35.
 - 25 business UAT scenarios: UAT-01–UAT-25 (candidate verification only; not executed).
-- 25 open BA decisions: D-01–D-25.
+- 25 project-owner-approved PoC directions: D-01–D-25, with implementation details and policy/security approvals still pending as documented in `open-decisions.md`.
 
 ## Functional requirement groups
 | IDs | Source section | Capability |
@@ -36,6 +36,6 @@ Canonical index of source identifiers from the draft BRD. Full extracted source 
 | FR-198–208 | 22 | Security, authorization and audit |
 
 ## Source status and implementation trace
-No business requirement is accepted as policy by GRP-001. Mapping to engineering requirements, implementation AC and tasks appears in `traceability.csv`. Candidate links in the foundation review CSV are retained as candidate source links only; an unknown or disputed relation is marked for human BA confirmation.
+The original BRD remains draft and authoritative for its source wording. Project-owner-approved PoC directions supplement it but are not formal government policy approvals. Mapping to engineering requirements, implementation AC and tasks appears in `traceability.csv`. Candidate links in the foundation review CSV remain candidate source links; an unknown or disputed relation is marked for human BA confirmation. GRP-001 is complete; this is the canonical requirements inventory for subsequent approved features.
 
 The draft scope describes Andhra Pradesh, three departments (Panchayati Raj/Rural Development, Education, and Health/Medical/Family Welfare), three districts, nine mandals and 25 Gram Panchayats. Official Education/Health responsibilities and hierarchies require validation. BRD-proposed exclusions and example SLA values are not adopted as policy without sign-off.

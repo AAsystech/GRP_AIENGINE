@@ -1,33 +1,46 @@
-# Open business decisions
+# Business decision register
 
-Source: BRD v1.0 §31. All 25 are unresolved; owner approval of technical direction does not decide them. No default value is authorized here.
+The original questions below are retained from the BRD decision register. The project owner supplied approved PoC directions in the GRP-003 authorization request. These directions supplement the draft BRD; they are not formal government policy approvals. Source: project-owner authorization in the GRP-003 request. No effective date, separate decision evidence, or government policy authority was supplied.
 
-| ID | Topic | Open question from source | Status |
-|---|---|---|---|
-| D-01 | Citizen verification | Is mobile OTP sufficient, or are further identity requirements necessary? | Pending |
-| D-02 | Languages | Which languages are required for the PoC? | Pending |
-| D-03 | Submission channels | Which channels are mandatory for initial release? | Pending |
-| D-04 | Assisted submission | Who may register on behalf of a citizen? | Pending |
-| D-05 | Grievance eligibility | Which categories are accepted, redirected or rejected? | Pending |
-| D-06 | Sensitive grievances | How are corruption, abuse, child safety and confidential cases handled? | Pending |
-| D-07 | Duplicates | Should duplicate reports be linked, consolidated or independently tracked? | Pending |
-| D-08 | Department structure | What are official Education and Health hierarchies? | Pending |
-| D-09 | Officer responsibility | Which officer owns each category at each level? | Pending |
-| D-10 | Priority | What are department-specific priority criteria? | Pending |
-| D-11 | SLA targets | What are official acknowledgement, response and resolution targets? | Pending |
-| D-12 | SLA calendar | Do weekends, holidays and On Hold time count? | Pending |
-| D-13 | Case planning | Which plans require officer or supervisor approval? | Pending |
-| D-14 | Reminders | How often may GRP request officer updates? | Pending |
-| D-15 | Escalation authority | Who receives escalation at each level? | Pending |
-| D-16 | Cross-department ownership | How is lead department selected and who resolves disputes? | Pending |
-| D-17 | Work order approvals | Who can authorize work, cost and resource commitment? | Pending |
-| D-18 | Resolution evidence | Which cases require photos, inspections or other evidence? | Pending |
-| D-19 | Closure | Is citizen confirmation required before closure? | Pending |
-| D-20 | Reopening | What reopening period and approval process apply? | Pending |
-| D-21 | Officer availability | How are leave, transfers, vacancies and temporary assignments handled? | Pending |
-| D-22 | Privacy and retention | What information may be retained, disclosed and accessed? | Pending |
-| D-23 | Management reporting | What information should each leadership level receive? | Pending |
-| D-24 | PoC acceptance | What measurable outcomes establish PoC success? | Pending |
-| D-25 | Existing grievance services | Does GRP complement, replace or coordinate with existing channels? | Pending |
+Status vocabulary: **PoC direction approved** records the owner's direction only; **implementation detail pending** identifies work needed before implementation; **policy/security approval pending** identifies authority still required; **deferred** means deliberately outside the initial PoC decision, not deleted from the BRD.
 
-Each decision needs an authorized government/business owner, options, decision, effective date and evidence in a future decision register. Project owner technical approval is not a substitute.
+| ID | Topic | Original BRD question | Approved PoC direction | Status and remaining dependencies |
+|---|---|---|---|---|
+| D-01 | Citizen verification | Is mobile OTP sufficient, or are further identity requirements necessary? | Authenticate by mobile OTP or email OTP, whichever is easier initially. Verified identity is required for official grievance submission. | PoC direction approved; initial OTP mechanism/provider and any formal identity policy remain pending. |
+| D-02 | Languages | Which languages are required for the PoC? | Support Telugu and English. | PoC direction approved; translation, voice and language quality implementation details remain. |
+| D-03 | Submission channels | Which channels are mandatory for initial release? | Support web and mobile applications. WhatsApp and other external channels are not initially required. | PoC direction approved; channel-specific technical details remain; external channels deferred. |
+| D-04 | Assisted submission | Who may register on behalf of a citizen? | Exclude assisted submission from the initial PoC. Citizens independently submit using phones or web applications. | Initial PoC deferral approved; BRD requirement remains for stakeholder reconciliation and later scope. |
+| D-05 | Grievance eligibility | Which categories are accepted, redirected or rejected? | Accept genuine grievances related to the three selected departments without unnecessary category exclusions; retain screening, clarification and misuse prevention. | PoC direction approved; minimum acceptance criteria and authorized handling rules remain implementation/policy details. |
+| D-06 | Sensitive grievances | How are corruption, abuse, child safety and confidential cases handled? | Use the same general workflow with minimum privacy protections, authorized access and human review when uncertainty or safety requires it. Do not expose sensitive information to unauthorized users. | PoC direction approved; detailed safeguarding, privacy and security policies/approvals remain pending. |
+| D-07 | Duplicates | Should duplicate reports be linked, consolidated or independently tracked? | Maintain independent grievance tickets; identify/link related or potential duplicates without automatic merging. Repeated submission of the same request remains idempotent. | PoC direction approved; duplicate similarity thresholds and technical matching details remain. |
+| D-08 | Department structure | What are official Education and Health hierarchies? | Use existing department and organizational hierarchies in the database; do not invent them. Verify completeness during database development. | PoC direction approved; actual completeness and deployed-schema compatibility remain unverified. |
+| D-09 | Officer responsibility | Which officer owns each category at each level? | AI recommends department and responsible officer from authorized database information; deterministic services validate eligibility, jurisdiction, availability and permissions before assignment. | PoC direction approved; source data completeness and routing criteria remain implementation details. |
+| D-10 | Priority | What are department-specific priority criteria? | AI recommends severity/priority from available information; validate against supported priority values and authorized rules. | PoC direction approved; priority validation criteria and authorized rules remain pending. |
+| D-11 | SLA targets | What are official acknowledgement, response and resolution targets? | No fixed resolution deadlines for the initial PoC. Do not invent SLA commitments or treat database defaults as approved policy. | Fixed SLA commitments deferred; applicable policy targets remain undecided. Five-working-day escalation is separate and is not a resolution deadline. |
+| D-12 | SLA calendar | Do weekends, holidays and On Hold time count? | Exclude weekends, holidays and authorized On Hold periods from applicable working-day calculations. | PoC direction approved; holiday calendar source, jurisdiction and timezone remain implementation details. |
+| D-13 | Case planning | Which plans require officer or supervisor approval? | AI generates the resolution plan; assigned officer reviews and accepts or modifies it before activation. Obtain additional approval where existing authorization or expenditure rules require it. | PoC direction approved; detailed role/approval mapping remains pending; expenditure authority cannot be inferred. |
+| D-14 | Reminders | How often may GRP request officer updates? | Send daily officer reminders for applicable pending grievances and activities; schedule deterministically. | PoC direction approved; exact delivery time, channel and quiet-hour rules remain implementation details. |
+| D-15 | Escalation authority | Who receives escalation at each level? | Escalate to the next higher officer after five working days of pending status or inactivity. Exclude weekends, holidays and authorized On Hold periods. Preserve original officer accountability unless formally transferred. | PoC direction approved; inactivity-reset actions, repeat escalation, missing higher officer handling and hierarchy completeness remain pending. This is not an SLA. |
+| D-16 | Cross-department ownership | How is lead department selected and who resolves disputes? | AI recommends the lead and supporting departments for multi-department grievances; validate against existing responsibilities and authorization. | PoC direction approved; responsibility data and dispute authority remain pending. |
+| D-17 | Work order approvals | Who can authorize work, cost and resource commitment? | AI recommends required work orders and the appropriate approving authority. AI cannot authorize expenditure or resource commitments. | PoC direction approved; detailed approval permissions remain pending and must be enforced deterministically. |
+| D-18 | Resolution evidence | Which cases require photos, inspections or other evidence? | AI recommends evidence needed for resolution. Evidence must be genuine, traceable and reviewed where applicable. | PoC direction approved; evidence rules and review roles remain pending. |
+| D-19 | Closure | Is citizen confirmation required before closure? | Citizen confirmation is mandatory before final closure. Keep officer-reported resolution distinct from citizen-confirmed closure. | PoC direction approved; confirmation channel and failure/timeout handling remain implementation details. |
+| D-20 | Reopening | What reopening period and approval process apply? | Citizens can choose to request reopening when unresolved. Preserve prior resolution and lifecycle history. | PoC direction approved; time limits and additional authorization remain unspecified. |
+| D-21 | Officer availability | How are leave, transfers, vacancies and temporary assignments handled? | AI recommends suitable alternatives from existing database information; validate eligibility before reassignment. | PoC direction approved; actual availability data completeness and reassignment authorization remain pending. |
+| D-22 | Privacy and retention | What information may be retained, disclosed and accessed? | Defer detailed privacy and retention policies. Minimum security, authorization, sensitive-data protection and audit controls remain mandatory. Use synthetic data until actual processing is authorized. | Detailed policy and security approvals pending; minimum protections are not deferred. |
+| D-23 | Management reporting | What information should each leadership level receive? | Provide leadership dashboards for pending counts, responsible officers and individual officer-wise pending counts, with authorized department/jurisdiction drill-down. | PoC direction approved; role scope and KPI definitions remain implementation details; advanced reporting may be phased after the initial dashboard. |
+| D-24 | PoC acceptance | What measurable outcomes establish PoC success? | Project owner determines acceptance after testing; preserve existing UAT scenarios and present measurable results for review. | Acceptance criteria/thresholds deliberately deferred until owner review; UAT remains candidate/not run. |
+| D-25 | Existing grievance services | Does GRP complement, replace or coordinate with existing channels? | Decide whether GRP replaces, complements or integrates with existing government systems after successful PoC completion. | Deliberately deferred until successful PoC; integration scope and approvals remain pending. |
+
+## Cross-cutting implementation details still open
+
+- Initial OTP mechanism and provider.
+- Holiday calendar source and applicable timezone.
+- Exact reminder delivery schedule and channels.
+- Officer actions that reset the inactivity clock; repeat escalation behavior; cases without an identifiable higher officer.
+- Priority validation criteria and actual officer-availability data completeness.
+- Detailed work-order approval permissions.
+- Citizen reopening limits or additional authorization requirements.
+- Detailed privacy and retention rules; PoC acceptance thresholds; integration with existing government systems.
+
+Do not infer approval dates, named policy authorities, government approval, provider selection, actual database contents, or execution of UAT from this register.
