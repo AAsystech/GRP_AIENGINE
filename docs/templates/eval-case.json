@@ -1,0 +1,20 @@
+{
+  "case_id": "EVAL-EXAMPLE-001",
+  "source": "synthetic",
+  "language": "te",
+  "department": "UNAPPROVED_DEMO",
+  "input": {
+    "text": "[synthetic complaint]"
+  },
+  "expected": {
+    "candidate_ids": [],
+    "review_required": true,
+    "policy_version": "DEMO",
+    "evidence_refs": []
+  },
+  "slices": [
+    "ambiguous"
+  ],
+  "rubric_version": "draft-1",
+  "reviewer": "TBD"
+}

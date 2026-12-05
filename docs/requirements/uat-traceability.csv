@@ -1,0 +1,26 @@
+uat_id,scenario,module,candidate_business_refs,proposed_verification,status,engineering_requirements,implementation_ac,task,execution_evidence
+UAT-01,Unverified submission,identity,FR-002; BR-001,Reject official acceptance before verification,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-02,Telugu voice,intake,FR-010–011; FR-029–036,Transcribe and confirm then register,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-03,Incomplete grievance,intake,FR-014; FR-023,Clarification and no premature ticket,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-04,Obvious spam,intake,FR-021; FR-025,Policy rejection with reason,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-05,Alleged unlawful activity,intake,FR-026; BR-029,"Restricted review/referral, no subject-only rejection",Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-06,Water complaint,assignment,FR-046–048,Correct PR function,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-07,School infrastructure,assignment,FR-046–048,Correct Education function,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-08,Medicine availability,assignment,FR-046–048,Correct Health function,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-09,All three departments,coordination,FR-123–132,"Single ticket, lead/support and closure gate",Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-10,Assignment notification,communications,FR-049,Delivery and outbox trace,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-11,Resolution plan,case_management,FR-063–070,Structured plan and authorized edit,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-12,Officer non-response,case_management,FR-081–089,"Configured reminder, dedupe",Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-13,SLA warning,sla,FR-107,Fake clock triggers warning once,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-14,SLA breach,escalation,FR-109; FR-113–122,Correct hierarchy and retained owner,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-15,Unauthorized expenditure,field_operations,FR-099; BR-013,Denied or approved review,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-16,Field inspection,field_operations,FR-090–094,Scoped evidence linked,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-17,Premature closure,resolution,FR-143; BR-021,Mandatory tasks block closure,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-18,Citizen disputes resolution,resolution,FR-148–152,Authorized reopen and retained history,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-19,Outside jurisdiction,authorization,FR-198–202,"Denied read/write, no leak",Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-20,Minister reporting,analytics,FR-172–185,"Scoped aggregate, consistent definitions",Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-21,Duplicate issue,intake,FR-024; FR-045,"Candidate link, distinct citizens preserved",Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-22,Unavailable officer,assignment,FR-055,Approved alternate or supervisor,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-23,Sensitive patient data,authorization,FR-201,Restricted access and logs,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-24,Child safety,intake,FR-026; FR-201,Approved safeguarding review,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
+UAT-25,Incorrect AI recommendation,ai,FR-168; FR-204,Authorized correction and audit,Proposed/not run; candidate links pending BA reconciliation,REQ-001-05; REQ-001-12,AC-I03; AC-I10,T-02; T-14,Not executed
