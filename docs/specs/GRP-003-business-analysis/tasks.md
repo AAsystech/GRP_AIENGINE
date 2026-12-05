@@ -4,7 +4,7 @@ Status values reflect work performed in this task; “Complete” means the arti
 
 | Task | Work | Acceptance criteria | Status | Completion evidence |
 |---|---|---|---|---|
-| T-01 | Verify repositories, source inventory, clean worktrees, remotes and branch ancestry | AC-11 | Complete | All three repositories were clean on `main`, each `HEAD` was `e9b9250` (`origin/main`, foundation merge), remotes pointed to the expected AAsystech repositories, and canonical requirements/UAT files were present. |
+| T-01 | Verify repositories, source inventory, clean worktrees, remotes and branch ancestry | AC-11 | Complete | Initial clean `main` matched each repository remote: GRP_AIENGINE `e9b9250`, GRP_UI `d72bb97`, GRP_DB `9d9492e`; expected AAsystech remotes and canonical requirements/UAT files were present. |
 | T-02 | Create authorized feature branch in all three repositories | AC-11 | Complete | `feature/GRP-003-business-analysis` created from verified local `main` in GRP_AIENGINE, GRP_UI and GRP_DB. |
 | T-03 | Update decision register with original questions, directions and pending/deferred distinctions | AC-02, AC-09 | Complete | `docs/requirements/open-decisions.md` contains D-01–D-25, owner source note, remaining details and explicit deferrals. |
 | T-04 | Correct authorized current-status and database strategy text | AC-08, AC-11 | Complete | AIENGINE instructions/architecture/requirements context and DB instructions/architecture/schema provenance/README updated; UI instructions updated; generated context synchronized after canonical edits. |
