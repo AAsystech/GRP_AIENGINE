@@ -220,7 +220,18 @@ def validate_traceability_csv(path: Path) -> list[str]:
 def check_links(repo: Path) -> list[str]:
     issues = []
     pattern = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
-    for md in repo.rglob("*.md"):
+    listed = subprocess.run(
+        ["git", "-C", str(repo), "ls-files", "--cached", "--others", "--exclude-standard", "--", "*.md"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    markdown_files = (
+        [repo / item for item in listed.stdout.splitlines()]
+        if listed.returncode == 0
+        else list(repo.rglob("*.md"))
+    )
+    for md in markdown_files:
         if ".git" in md.parts:
             continue
         try:

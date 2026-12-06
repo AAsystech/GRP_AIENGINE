@@ -1,0 +1,74 @@
+import os
+import subprocess
+import sys
+
+from fastapi.testclient import TestClient
+
+from grp_app.database import make_engine, schema_ready
+from grp_app.main import app
+
+
+def test_liveness():
+    with TestClient(app) as client:
+        assert client.get("/health/live").json() == {"status": "alive"}
+
+
+def test_readiness_fails_safely_without_database(monkeypatch):
+    monkeypatch.setattr("grp_app.main.schema_ready", lambda _: False)
+    with TestClient(app) as client:
+        response = client.get("/health/ready")
+        assert response.status_code == 503
+        assert "password" not in response.text.lower()
+
+
+def test_database_readiness_detects_a_real_connection_outage():
+    engine = make_engine("postgresql+psycopg://unavailable:unavailable@127.0.0.1:1/grp_dev")
+    try:
+        assert not schema_ready(engine)
+    finally:
+        engine.dispose()
+
+
+def test_workflow_and_input_validation():
+    with TestClient(app) as client:
+        good = client.post("/api/v1/intake/preview", json={"text": "Water leak", "language": "en"})
+        bad = client.post("/api/v1/intake/preview", json={"text": "x", "language": "en"})
+        assert good.status_code == 200
+        assert good.json()["provider"] == "deterministic-mock"
+        assert good.json()["official_grievance_created"] is False
+        assert bad.status_code == 422
+        telugu = client.post("/api/v1/intake/preview", json={"text": "మా గ్రామంలో నీటి సరఫరా లేదు", "language": "te"})
+        assert telugu.status_code == 200
+        assert telugu.json()["language"] == "te"
+        assert telugu.json()["category_hint"] == "water"
+        assert client.post("/api/v1/runtime/workflow", json={"text": "Road damage", "language": "en"}).status_code == 200
+
+
+def test_runtime_status_reports_database_and_liquibase():
+    with TestClient(app) as client:
+        response = client.get("/api/v1/runtime/status")
+        assert response.status_code == 200
+        assert response.json() == {
+            "api": "ready", "database": "ready", "liquibase": "tracking",
+            "workflow": "ready", "provider": "deterministic-mock",
+        }
+
+
+def test_malformed_provider_output_is_sanitized(monkeypatch):
+    monkeypatch.setattr("grp_app.workflow.settings.mock_provider_mode", "malformed")
+    with TestClient(app) as client:
+        response = client.post("/api/v1/intake/preview", json={"text": "Synthetic sample", "language": "en"})
+        assert response.status_code == 502
+        assert response.json()["detail"] == "Workflow provider returned invalid structured output"
+        assert "password" not in response.text.lower()
+
+
+def test_development_endpoint_is_not_registered_outside_development():
+    env = os.environ.copy()
+    env["APP_ENV"] = "production"
+    script = (
+        "from grp_app.main import app; "
+        "paths = [route.path for route in app.routes]; "
+        "assert not any(path in paths for path in ['/api/v1/dev/workflow', '/api/v1/runtime/workflow', '/api/v1/intake/preview'])"
+    )
+    subprocess.run([sys.executable, "-c", script], check=True, env=env)
