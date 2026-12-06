@@ -49,6 +49,47 @@ def test_remote_database_urls_are_rejected_before_connecting(url):
         make_engine(url)
 
 
+@pytest.mark.parametrize("query", [
+    "host=example.com",
+    "hostaddr=203.0.113.10",
+    "port=5432",
+    "dbname=other_db",
+    "service=remote",
+    "sslmode=disable",
+])
+def test_database_query_parameters_are_rejected_before_engine_creation(query, monkeypatch):
+    create_engine = MagicMock()
+    monkeypatch.setattr("grp_app.database.create_engine", create_engine)
+    url = f"postgresql+psycopg://u:p@127.0.0.1:5433/grp_dev?{query}"
+
+    with pytest.raises(ValueError, match="local PostgreSQL"):
+        make_engine(url)
+
+    create_engine.assert_not_called()
+
+
+@pytest.mark.parametrize("setting", [
+    "PGHOST",
+    "PGHOSTADDR",
+    "PGPORT",
+    "PGDATABASE",
+    "PGSERVICE",
+    "PGSERVICEFILE",
+    "PGSYSCONFDIR",
+    "PGLOADBALANCEHOSTS",
+    "PGTARGETSESSIONATTRS",
+])
+def test_postgres_target_environment_overrides_are_rejected_before_engine_creation(setting, monkeypatch):
+    create_engine = MagicMock()
+    monkeypatch.setattr("grp_app.database.create_engine", create_engine)
+    monkeypatch.setenv(setting, "remote.example.com")
+
+    with pytest.raises(ValueError, match="local PostgreSQL"):
+        make_engine("postgresql+psycopg://u:p@127.0.0.1:5433/grp_dev")
+
+    create_engine.assert_not_called()
+
+
 def test_loopback_database_urls_are_accepted():
     assert_local_database_url("postgresql+psycopg://u:p%40ss@127.0.0.1:5432/grp")
 

@@ -1,11 +1,25 @@
 from __future__ import annotations
 
 import ipaddress
+import os
 from urllib.parse import unquote, urlsplit
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from grp_app.settings import settings
+
+
+_POSTGRES_TARGET_ENV = (
+    "PGHOST",
+    "PGHOSTADDR",
+    "PGPORT",
+    "PGDATABASE",
+    "PGSERVICE",
+    "PGSERVICEFILE",
+    "PGSYSCONFDIR",
+    "PGLOADBALANCEHOSTS",
+    "PGTARGETSESSIONATTRS",
+)
 
 
 def database_url() -> str:
@@ -19,11 +33,16 @@ def make_engine(url: str | None = None) -> Engine:
 
 
 def assert_local_database_url(url: str) -> None:
-    """Reject non-loopback PostgreSQL targets before creating a connection."""
+    """Reject connection-string and environment overrides before engine creation."""
     try:
         parsed = urlsplit(url)
         hostname = (parsed.hostname or "").rstrip(".").lower()
         if parsed.scheme not in {"postgres", "postgresql", "postgresql+psycopg", "postgresql+psycopg2"}:
+            raise ValueError
+        if parsed.query or parsed.fragment:
+            raise ValueError
+        configured_overrides = [name for name in _POSTGRES_TARGET_ENV if name in os.environ]
+        if configured_overrides:
             raise ValueError
         if not hostname or not parsed.path.strip("/") or parsed.port is not None and not 1 <= parsed.port <= 65535:
             raise ValueError
