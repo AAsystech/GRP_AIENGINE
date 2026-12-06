@@ -1,16 +1,26 @@
 import os
 import subprocess
 import sys
+from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient
 
-from grp_app.database import make_engine, schema_ready
+import pytest
+
+from grp_app.database import assert_local_database_url, make_engine, schema_ready
 from grp_app.main import app
 
 
 def test_liveness():
     with TestClient(app) as client:
         assert client.get("/health/live").json() == {"status": "alive"}
+
+
+def test_liveness_remains_independent_of_database_readiness(monkeypatch):
+    monkeypatch.setattr("grp_app.main.schema_ready", lambda _: False)
+    with TestClient(app) as client:
+        assert client.get("/health/live").status_code == 200
+        assert client.get("/health/ready").status_code == 503
 
 
 def test_readiness_fails_safely_without_database(monkeypatch):
@@ -29,6 +39,20 @@ def test_database_readiness_detects_a_real_connection_outage():
         engine.dispose()
 
 
+@pytest.mark.parametrize("url", [
+    "postgresql://u:p@db.example.com/grp",
+    "postgresql://u:p@abc.neon.tech/grp",
+    "postgresql://u:p@192.168.1.4/grp",
+])
+def test_remote_database_urls_are_rejected_before_connecting(url):
+    with pytest.raises(ValueError, match="local PostgreSQL"):
+        make_engine(url)
+
+
+def test_loopback_database_urls_are_accepted():
+    assert_local_database_url("postgresql+psycopg://u:p%40ss@127.0.0.1:5432/grp")
+
+
 def test_workflow_and_input_validation():
     with TestClient(app) as client:
         good = client.post("/api/v1/intake/preview", json={"text": "Water leak", "language": "en"})
@@ -44,7 +68,14 @@ def test_workflow_and_input_validation():
         assert client.post("/api/v1/runtime/workflow", json={"text": "Road damage", "language": "en"}).status_code == 200
 
 
-def test_runtime_status_reports_database_and_liquibase():
+def test_runtime_status_reports_database_and_liquibase(monkeypatch):
+    connection = MagicMock()
+    connection.execute.side_effect = [MagicMock(), MagicMock(scalar_one=lambda: True)]
+    context = MagicMock()
+    context.__enter__.return_value = connection
+    engine = MagicMock()
+    engine.connect.return_value = context
+    monkeypatch.setattr("grp_app.main.engine", engine)
     with TestClient(app) as client:
         response = client.get("/api/v1/runtime/status")
         assert response.status_code == 200
@@ -52,6 +83,21 @@ def test_runtime_status_reports_database_and_liquibase():
             "api": "ready", "database": "ready", "liquibase": "tracking",
             "workflow": "ready", "provider": "deterministic-mock",
         }
+
+
+def test_runtime_status_reports_unavailable_migration_history(monkeypatch):
+    connection = MagicMock()
+    connection.execute.side_effect = [MagicMock(), MagicMock(scalar_one=lambda: False)]
+    context = MagicMock()
+    context.__enter__.return_value = connection
+    engine = MagicMock()
+    engine.connect.return_value = context
+    monkeypatch.setattr("grp_app.main.engine", engine)
+    with TestClient(app) as client:
+        response = client.get("/api/v1/runtime/status")
+    assert response.status_code == 200
+    assert response.json()["database"] == "ready"
+    assert response.json()["liquibase"] == "unavailable"
 
 
 def test_malformed_provider_output_is_sanitized(monkeypatch):
@@ -69,6 +115,6 @@ def test_development_endpoint_is_not_registered_outside_development():
     script = (
         "from grp_app.main import app; "
         "paths = [route.path for route in app.routes]; "
-        "assert not any(path in paths for path in ['/api/v1/dev/workflow', '/api/v1/runtime/workflow', '/api/v1/intake/preview'])"
+        "assert not any(path in paths for path in ['/api/v1/dev/workflow', '/api/v1/runtime/workflow', '/api/v1/intake/preview', '/api/v1/runtime/status'])"
     )
     subprocess.run([sys.executable, "-c", script], check=True, env=env)

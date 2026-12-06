@@ -52,21 +52,19 @@ def live():
 @app.get("/health/ready", tags=["health"])
 def ready():
     if not schema_ready(engine):
-        raise HTTPException(status_code=503, detail="Database unavailable or required schema missing")
+        raise HTTPException(status_code=503, detail="Database or migration readiness unavailable")
     return {"status": "ready", "database": "ready"}
 
 
-@app.get("/api/v1/runtime/status", response_model=RuntimeStatus, tags=["runtime"])
 def runtime_status():
     database = "unavailable"
     liquibase = "unavailable"
     try:
         with engine.connect() as connection:
-            database = "ready" if connection.execute(
-                text("SELECT to_regclass('grp.tickets') IS NOT NULL")
-            ).scalar_one() else "unavailable"
+            connection.execute(text("SELECT ticket_id, current_status FROM grp.tickets LIMIT 0"))
+            database = "ready"
             liquibase = "tracking" if connection.execute(
-                text("SELECT EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'liquibase' AND lower(tablename) = 'databasechangelog')")
+                text("SELECT grp.runtime_migration_ready()")
             ).scalar_one() else "unavailable"
     except Exception:
         pass
@@ -83,6 +81,8 @@ def intake_preview(payload: IntakePreview):
 
 
 if settings.app_env == "development":
+    app.add_api_route("/api/v1/runtime/status", runtime_status, methods=["GET"],
+                      response_model=RuntimeStatus, tags=["runtime"])
     app.add_api_route("/api/v1/intake/preview", intake_preview, methods=["POST"],
                       response_model=WorkflowResult, tags=["workflow"])
 
