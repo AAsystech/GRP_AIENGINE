@@ -21,11 +21,10 @@ def write_csv(path: Path, fields: list[str], rows: list[dict[str, str]]) -> None
 
 class VerifyDocsTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.temp = tempfile.TemporaryDirectory(dir=ROOT)
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.assertNotEqual(Path(self.temp.name).parent.resolve(), ROOT.resolve())
         self.path = Path(self.temp.name) / "requirements.csv"
-
-    def tearDown(self) -> None:
-        self.temp.cleanup()
 
     def requirements(self) -> list[dict[str, str]]:
         rows = []
