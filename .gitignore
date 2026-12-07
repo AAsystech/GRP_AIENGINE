@@ -1,26 +1,24 @@
-# Local secrets and environment overrides
+.venv/
+venv/
+.python/
+.uv-cache/
+.tmp/
 .env
 .env.*
 !.env.example
 *.pem
 *.key
-
-# Python local environments and caches (future backend work)
-.venv/
-venv/
-__pycache__/
-*.py[cod]
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
-
-# Local editor / operating system state
+__pycache__/
+*.py[cod]
 .idea/
 .vscode/
 .DS_Store
 Thumbs.db
-
-# Local temporary outputs
 tmp/
+tmp*/
+pytest-cache-files-*/
 *.tmp
 *.log
