@@ -17,7 +17,7 @@ dev = ["httpx==0.28.1", "pytest==8.3.4", "ruff==0.8.4"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q -p no:cacheprovider"
 
 [tool.ruff]
 line-length = 100

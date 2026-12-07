@@ -16,8 +16,10 @@ import sync_context as sync  # noqa: E402
 
 class SyncContextTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.temp = tempfile.TemporaryDirectory(dir=ROOT)
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
         self.workspace = Path(self.temp.name)
+        self.assertNotEqual(self.workspace.parent.resolve(), ROOT.resolve())
         self.source = self.workspace / "GRP_AIENGINE"
         self.source.mkdir()
         for name in sync.ALLOWLIST:
@@ -35,9 +37,6 @@ class SyncContextTests(unittest.TestCase):
             self.git("config", "user.email", "grp-test@example.invalid")
             self.git("add", "--", *sync.ALLOWLIST)
             self.git("commit", "-qm", "canonical context fixture")
-
-    def tearDown(self) -> None:
-        self.temp.cleanup()
 
     def git(self, *args: str) -> None:
         subprocess.run(["git", "-C", str(self.source), *args], check=True, capture_output=True)
