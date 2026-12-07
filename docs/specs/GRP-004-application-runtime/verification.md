@@ -1,6 +1,6 @@
 ﻿# GRP-004 / DEV-01 - Verification
 
-Implementation status: Final targeted database-safety and local Liquibase fail-fast corrections are implemented and reverified locally. Human acceptance (AC-18) remains pending.
+Implementation status: Project owner accepted GRP-004 / DEV-01 following successful final GitHub technical review. AC-18 is accepted; AC-13 device execution is deferred and accepted as non-blocking.
 
 | Criterion | Status | Evidence / limitation |
 |---|---|---|
@@ -16,12 +16,12 @@ Implementation status: Final targeted database-safety and local Liquibase fail-f
 | AC-10 Contract integration | Pass | Canonical OpenAPI generated from FastAPI; `swagger-typescript-api` 13.15.0 generates the UI types from that artifact. |
 | AC-11 End-to-end integration | Pass | Playwright against Expo, FastAPI/LangGraph and PostgreSQL: 4 passed, including runtime-status polling after backend loss. |
 | AC-12 Failure handling | Pass | Remote URLs, all URL query/fragment overrides, and target-affecting PostgreSQL environment settings are rejected before engine/connection creation; URL-encoded credentials remain supported. Database readiness outage, incomplete migration history, malformed provider responses, and UI unavailable-state refresh are covered. |
-| AC-13 Mobile compatibility | Partial | Android JS bundle export succeeded. No emulator or authorized device was available, so device execution was not run. |
+| AC-13 Mobile compatibility | Deferred (accepted) | Android JS bundle export succeeded. Android device execution was not run and is accepted by the project owner as a deferred, non-blocking validation activity. |
 | AC-14 Reproducibility | Pass | Python/Node runtime pins, uv/npm lockfiles; startup reused owned processes, verified live API/frontend probes, aborted before launching services on a simulated migration exit failure, rejected an occupied API port, honored API/web overrides 8010/8083, and shutdown stopped only those test-owned processes while retaining PostgreSQL and existing default services. Credentials are URL-encoded in generated test URLs. |
 | AC-15 Repository boundaries | Pass | DB schema/migrations in GRP_DB; API/runtime/OpenAPI in GRP_AIENGINE; UI in GRP_UI. |
 | AC-16 Development safety | Pass | Synthetic-only localhost resources. No Neon/production access, external AI, cloud provisioning, or committed secrets. No commit, push, PR or merge. |
 | AC-17 Existing verification | Pass | Final integrated run: 35 backend/API tests, 7 DB test methods (including 2 live local PostgreSQL tests), TypeScript, and 4 Playwright tests passed. Baseline derivation and Liquibase fail-fast regressions passed; `verify_docs.py`, shared-context sync `--check`, and all three `git diff --check` runs are recorded below. |
-| AC-18 Human acceptance | Pending | Owner review required; not self-accepted. |
+| AC-18 Human acceptance | Accepted | Project owner accepted GRP-004 / DEV-01 following successful final GitHub technical review. |
 
 ## Executed checks
 
@@ -42,9 +42,9 @@ Implementation status: Final targeted database-safety and local Liquibase fail-f
 - `GRP_DB\\scripts\\local-db.ps1 -Action verify` and `-Action preview` - exit 0. Verified baseline SHA-256 remains `163ada722f51b7810469dfd91e1e66830bce6279b98e6c3dce12d4c0aca4df98`.
 - `GRP_AIENGINE\\test-port-conflict.ps1 -ApiPort 8765` - exit 0: startup rejected a controlled occupied port without replacing ownership information or stopping the listener.
 - `GRP_AIENGINE\\test-startup-migration-failure.ps1` - exit 0: a controlled migration-command exit code 17 stopped startup before either API or frontend process/PID file creation.
-- `GRP_UI`: `npm ci`, `npm run typecheck`, `npx expo install --check`, `npm run e2e` (4 passed), `npm run web:build`, and `npx expo export --platform android` succeeded. `npm audit` reports 3 affected-package findings (two unique moderate advisories), 0 high/critical. The path is `expo@58.1.1` -> `@expo/cli` -> `@expo/fingerprint@0.22.0` -> `minimatch@10.2.6`, in Expo build/development tooling; no standalone runtime application path was found. The advisories are [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) (`>=7.0.0 <11.0.1`, globparts amplification DoS) and [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) (`>=7.4.0 <=11.0.7`, `escape()` matching discrepancy). npm suggests downgrading Expo to 52.0.49, a breaking change, so versions were left pinned.
+- `GRP_UI`: `npm ci`, `npm run typecheck`, `npx expo install --check`, `npm run e2e` (4 passed), `npm run web:build`, and `npx expo export --platform android` succeeded. `npm audit` reports 3 affected-package findings (two unique moderate advisories), 0 high/critical. The path is `expo@58.1.1` -> `@expo/cli` -> `@expo/fingerprint@0.22.0` -> `minimatch@10.2.6`, in Expo build/development tooling; no standalone runtime application path was found. The advisories are [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) (`>=7.0.0 <11.0.1`, globparts amplification DoS) and [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) (`>=7.4.0 <=11.0.7`, `escape()` matching discrepancy). npm suggests downgrading Expo to 52.0.49, a breaking change, so versions remain pinned; these advisories remain outstanding dependency maintenance items.
 - `python scripts/verify_docs.py` and `python scripts/sync_context.py --check` passed. `git diff --check` passed in all three repositories (line-ending notices only).
 
 ## Runtime and limits
 
-Existing default local services remain available; the override processes used for validation were stopped safely, with the PostgreSQL container and volume retained. Android device execution remains untested. AC-18 awaits owner review.
+Existing default local services remain available; the override processes used for validation were stopped safely, with the PostgreSQL container and volume retained. Android device execution is deferred and accepted as non-blocking under AC-13. The npm advisories listed above remain outstanding dependency maintenance items. AC-18 is accepted by the project owner.

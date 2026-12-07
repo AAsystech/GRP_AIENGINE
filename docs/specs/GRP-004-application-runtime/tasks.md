@@ -17,6 +17,8 @@
 - [x] Harden Windows startup, repeated startup, port ownership/conflict handling, readiness probes, URL encoding, and safe selected-process shutdown.
 - [x] Poll frontend runtime status and correct the official-grievance copy; cover refresh behavior in Playwright.
 - [x] Rerun backend, PostgreSQL, Liquibase, Expo, web, Android bundle, Playwright and repository verification checks; record audit findings.
-- [ ] Project-owner review and acceptance (AC-18).
+- [x] Project-owner review and acceptance (AC-18) following successful final GitHub technical review; AC-13 Android device execution is deferred and accepted as non-blocking.
+
+The npm advisories recorded in `verification.md` remain outstanding dependency maintenance items.
 
 No commits, pushes, PRs, or merges were made.
