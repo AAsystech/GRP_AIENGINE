@@ -6,7 +6,7 @@ Status vocabulary: **PoC direction approved** records the owner's direction only
 
 | ID | Topic | Original BRD question | Approved PoC direction | Status and remaining dependencies |
 |---|---|---|---|---|
-| D-01 | Citizen verification | Is mobile OTP sufficient, or are further identity requirements necessary? | Authenticate by mobile OTP or email OTP, whichever is easier initially. Verified identity is required for official grievance submission. | PoC direction approved; initial OTP mechanism/provider and any formal identity policy remain pending. |
+| D-01 | Citizen verification | Is mobile OTP sufficient, or are further identity requirements necessary? | Project owner approved passwordless email and mobile OTP via MSG91 for citizens, including India and US mobile numbers, in the GRP-005 authorization; official submission requires approved verification. | Authentication/provider choice approved; authentication architecture, assurance/security policy, official identity verification and government policy remain pending. OTP control of a contact is not official citizen identity verification. |
 | D-02 | Languages | Which languages are required for the PoC? | Support Telugu and English. | PoC direction approved; translation, voice and language quality implementation details remain. |
 | D-03 | Submission channels | Which channels are mandatory for initial release? | Support web and mobile applications. WhatsApp and other external channels are not initially required. | PoC direction approved; channel-specific technical details remain; external channels deferred. |
 | D-04 | Assisted submission | Who may register on behalf of a citizen? | Exclude assisted submission from the initial PoC. Citizens independently submit using phones or web applications. | Initial PoC deferral approved; BRD requirement remains for stakeholder reconciliation and later scope. |
@@ -34,7 +34,7 @@ Status vocabulary: **PoC direction approved** records the owner's direction only
 
 ## Cross-cutting implementation details still open
 
-- Initial OTP mechanism and provider.
+- Citizen OTP provider MSG91 and passwordless email/mobile channels are owner-approved for GRP-005; integration design, assurance, external configuration and actual delivery validation remain pending.
 - Holiday calendar source and applicable timezone.
 - Exact reminder delivery schedule and channels.
 - Officer actions that reset the inactivity clock; repeat escalation behavior; cases without an identifiable higher officer.

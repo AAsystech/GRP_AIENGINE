@@ -3,6 +3,7 @@ name = "grp-aiengine"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+  "cryptography==51.0.1",
   "fastapi==0.115.6",
   "langgraph==0.2.60",
   "psycopg[binary]==3.2.3",

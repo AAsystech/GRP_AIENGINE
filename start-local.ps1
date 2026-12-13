@@ -54,7 +54,7 @@ if ($apiExisting) {
   if (-not (Wait-Http "http://127.0.0.1:$ApiPort/health/ready" 2)) { throw "Recorded API process is not ready on port $ApiPort." }
 } else {
   if (Test-PortListening $ApiPort) { throw "API port $ApiPort is occupied by an unrelated process." }
-  $apiStarted = Start-Process -FilePath $python -ArgumentList @('-m','uvicorn','grp_app.main:app','--host','127.0.0.1','--port',"$ApiPort") -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $temp "$apiServiceName.log") -RedirectStandardError (Join-Path $temp "$apiServiceName-error.log")
+  $apiStarted = Start-Process -FilePath $python -ArgumentList @('-m','uvicorn','grp_app.main:app','--host','127.0.0.1','--port',"$ApiPort",'--reload') -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $temp "$apiServiceName.log") -RedirectStandardError (Join-Path $temp "$apiServiceName-error.log")
   $apiStarted.Id | Set-Content -LiteralPath (Join-Path $temp "$apiServiceName.pid")
 }
 $webStarted = $null

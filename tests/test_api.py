@@ -16,6 +16,69 @@ def test_liveness():
         assert client.get("/health/live").json() == {"status": "alive"}
 
 
+def test_identity_validation_does_not_echo_sensitive_input():
+    with TestClient(app) as client:
+        response = client.post('/api/v1/identity/login/verify', json={
+            'challenge_id': 'invalid', 'contact': 'synthetic@example.invalid', 'otp': 'sensitive-code'})
+    assert response.status_code == 422
+    assert response.json() == {'detail': 'Invalid request'}
+    assert 'sensitive-code' not in response.text
+    assert 'synthetic@example.invalid' not in response.text
+    assert response.headers['cache-control'] == 'no-store'
+
+
+def test_registration_validation_returns_only_safe_field_names():
+    payload = {'first_name': 'Synthetic', 'last_name': 'Citizen', 'mobile': 'private-invalid-number',
+               'email': None, 'country_id': 1, 'state_area_id': 1, 'district_area_id': 2,
+               'sub_district_area_id': 3, 'local_body_area_id': 4, 'city_area_id': 5,
+               'address_line1': 'Private test address', 'postal_code': '500001', 'language': 'en'}
+    with TestClient(app) as client:
+        response = client.post('/api/v1/identity/registration/challenges', json=payload)
+    assert response.status_code == 422
+    assert response.json() == {'detail': 'Invalid request', 'fields': ['mobile']}
+    assert 'private-invalid-number' not in response.text and 'Private test address' not in response.text
+
+
+def test_invalid_verification_is_audited_without_retaining_input(monkeypatch):
+    audit = MagicMock()
+    monkeypatch.setattr('grp_app.main.settings.identity_enabled', True)
+    monkeypatch.setattr('grp_app.main.identity_service', lambda: audit)
+    with TestClient(app) as client:
+        response = client.post('/api/v1/identity/login/verify', json={
+            'challenge_id': 'invalid', 'contact': 'synthetic@example.invalid', 'otp': 'sensitive-code'})
+    assert response.status_code == 422
+    audit._failure.assert_called_once()
+    assert audit._failure.call_args.args[1] == 'INVALID'
+    assert 'sensitive-code' not in str(audit._failure.call_args)
+
+
+def test_geographic_options_are_database_backed_and_parameterized(monkeypatch):
+    connection = MagicMock()
+    connection.execute.return_value.mappings.return_value.all.return_value = [
+        {'id': 2, 'country_id': 1, 'parent_id': 10, 'kind': 'STATE', 'label': 'Synthetic'}]
+    context = MagicMock()
+    context.__enter__.return_value = connection
+    db = MagicMock()
+    db.connect.return_value = context
+    monkeypatch.setattr('grp_app.main.engine', db)
+    with TestClient(app) as client:
+        response = client.get('/api/v1/geography/areas', params={'country_id': 1, 'parent_id': 10, 'language': 'te'})
+        assert response.status_code == 200
+        assert response.json()[0]['id'] == 2
+        assert client.get('/api/v1/geography/areas', params={'country_id': -1}).status_code == 422
+    assert connection.execute.call_args.args[1] == {'country_id': 1, 'parent_id': 10, 'language': 'te'}
+
+
+def test_geographic_database_failure_returns_generic_error(monkeypatch):
+    db = MagicMock()
+    db.connect.side_effect = RuntimeError('sensitive detail')
+    monkeypatch.setattr('grp_app.main.engine', db)
+    with TestClient(app) as client:
+        response = client.get('/api/v1/geography/countries')
+    assert response.status_code == 503
+    assert 'sensitive detail' not in response.text
+
+
 def test_liveness_remains_independent_of_database_readiness(monkeypatch):
     monkeypatch.setattr("grp_app.main.schema_ready", lambda _: False)
     with TestClient(app) as client:

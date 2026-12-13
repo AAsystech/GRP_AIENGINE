@@ -5,6 +5,398 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/identity/registration/challenges": {
+      "post": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Registration Challenge",
+        "operationId": "registration_challenge_api_v1_identity_registration_challenges_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/registration/verify": {
+      "post": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Registration Verify",
+        "operationId": "registration_verify_api_v1_identity_registration_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/login/challenges": {
+      "post": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Login Challenge",
+        "operationId": "login_challenge_api_v1_identity_login_challenges_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginChallengeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/login/verify": {
+      "post": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Login Verify",
+        "operationId": "login_verify_api_v1_identity_login_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/me": {
+      "get": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Identity Profile",
+        "operationId": "identity_profile_api_v1_identity_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Identity Update Profile",
+        "operationId": "identity_update_profile_api_v1_identity_me_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/email/challenges": {
+      "post": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Email Challenge",
+        "operationId": "email_challenge_api_v1_identity_email_challenges_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/email/verify": {
+      "post": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Email Verify",
+        "operationId": "email_verify_api_v1_identity_email_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/logout": {
+      "post": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Identity Logout",
+        "operationId": "identity_logout_api_v1_identity_logout_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/geography/countries": {
+      "get": {
+        "tags": [
+          "geography"
+        ],
+        "summary": "List Countries",
+        "operationId": "list_countries_api_v1_geography_countries_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CountryOption"
+                  },
+                  "type": "array",
+                  "title": "Response List Countries Api V1 Geography Countries Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/geography/areas": {
+      "get": {
+        "tags": [
+          "geography"
+        ],
+        "summary": "List Areas",
+        "operationId": "list_areas_api_v1_geography_areas_get",
+        "parameters": [
+          {
+            "name": "country_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "title": "Country Id"
+            }
+          },
+          {
+            "name": "parent_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parent Id"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "te"
+              ],
+              "type": "string",
+              "default": "en",
+              "title": "Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AreaOption"
+                  },
+                  "title": "Response List Areas Api V1 Geography Areas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health/live": {
       "get": {
         "tags": [
@@ -190,6 +582,90 @@
   },
   "components": {
     "schemas": {
+      "AreaOption": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "country_id": {
+            "type": "integer",
+            "title": "Country Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "country_id",
+          "parent_id",
+          "kind",
+          "label"
+        ],
+        "title": "AreaOption"
+      },
+      "CountryOption": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "label"
+        ],
+        "title": "CountryOption"
+      },
+      "EmailVerifyRequest": {
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Challenge Id"
+          },
+          "otp": {
+            "type": "string",
+            "maxLength": 9,
+            "minLength": 4,
+            "title": "Otp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "otp"
+        ],
+        "title": "EmailVerifyRequest"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -226,6 +702,242 @@
           "language"
         ],
         "title": "IntakePreview"
+      },
+      "LoginChallengeRequest": {
+        "properties": {
+          "contact": {
+            "type": "string",
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Contact"
+          }
+        },
+        "type": "object",
+        "required": [
+          "contact"
+        ],
+        "title": "LoginChallengeRequest"
+      },
+      "LoginVerifyRequest": {
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Challenge Id"
+          },
+          "contact": {
+            "type": "string",
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Contact"
+          },
+          "otp": {
+            "type": "string",
+            "maxLength": 9,
+            "minLength": 4,
+            "title": "Otp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "contact",
+          "otp"
+        ],
+        "title": "LoginVerifyRequest"
+      },
+      "ProfileUpdate": {
+        "properties": {
+          "first_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "First Name"
+          },
+          "last_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Last Name"
+          },
+          "address_line1": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Address Line1"
+          },
+          "address_line2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Line2"
+          },
+          "postal_code": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Postal Code"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "te"
+            ],
+            "title": "Language"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "first_name",
+          "last_name",
+          "address_line1",
+          "postal_code",
+          "language"
+        ],
+        "title": "ProfileUpdate"
+      },
+      "RegistrationRequest": {
+        "properties": {
+          "first_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "First Name"
+          },
+          "last_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Last Name"
+          },
+          "mobile": {
+            "type": "string",
+            "title": "Mobile"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "country_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Country Id"
+          },
+          "state_area_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "State Area Id"
+          },
+          "district_area_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "District Area Id"
+          },
+          "sub_district_area_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Sub District Area Id"
+          },
+          "local_body_area_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Local Body Area Id"
+          },
+          "city_area_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "City Area Id"
+          },
+          "address_line1": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Address Line1"
+          },
+          "address_line2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Line2"
+          },
+          "postal_code": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Postal Code"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "te"
+            ],
+            "title": "Language",
+            "default": "en"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "first_name",
+          "last_name",
+          "mobile",
+          "country_id",
+          "state_area_id",
+          "district_area_id",
+          "sub_district_area_id",
+          "local_body_area_id",
+          "city_area_id",
+          "address_line1",
+          "postal_code"
+        ],
+        "title": "RegistrationRequest"
+      },
+      "RegistrationVerifyRequest": {
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Challenge Id"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/RegistrationRequest"
+          },
+          "otp": {
+            "type": "string",
+            "maxLength": 9,
+            "minLength": 4,
+            "title": "Otp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "profile",
+          "otp"
+        ],
+        "title": "RegistrationVerifyRequest"
       },
       "RuntimeStatus": {
         "properties": {
