@@ -98,17 +98,19 @@ def test_challenge_failure_logs_only_sanitized_diagnostics(caplog):
         assert value not in caplog.text
 
 
-def test_openrouter_requires_allowlist_and_fails_on_invalid_output():
+def test_openrouter_supports_owner_selected_default_routing_and_fails_on_invalid_output():
     calls = []
     def transport(url, headers, payload, timeout):
         calls.append(payload)
         return {'choices': [{'message': {'content': json.dumps({'subject': 'sample'})}}]}
     client = OpenRouterClient('key', transport=transport)
-    with pytest.raises(ValueError):
-        client.chat('model', [{'role': 'user', 'content': 'synthetic'}], {'name': 'result'}, [])
-    assert client.chat('model', [{'role': 'user', 'content': 'synthetic'}], {'name': 'result'}, ['approved']) == {'subject': 'sample'}
+    assert client.chat('model', [{'role': 'user', 'content': 'synthetic'}], {'name': 'result'}, []) == {'subject': 'sample'}
     assert calls[0]['provider']['allow_fallbacks'] is False
     assert calls[0]['provider']['zdr'] is True
+    assert calls[0]['provider']['data_collection'] == 'deny'
+    assert 'only' not in calls[0]['provider']
+    assert client.chat('model', [{'role': 'user', 'content': 'synthetic'}], {'name': 'result'}, ['approved']) == {'subject': 'sample'}
+    assert calls[1]['provider']['only'] == ['approved']
     client = OpenRouterClient('key', transport=lambda *args: {'choices': [{'message': {'content': 'bad'}}]})
     with pytest.raises(ProviderError):
         client.chat('model', [{'role': 'user', 'content': 'synthetic'}], {'name': 'result'}, ['approved'])

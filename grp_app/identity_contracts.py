@@ -87,7 +87,7 @@ class IdentityService(Protocol):
 
 
 def challenge_binding(key: bytes, *, purpose: str, contact: str, challenge_id: str, request: RegistrationRequest | None = None) -> bytes:
-    if len(key) < 32 or purpose not in {'REGISTER', 'LOGIN', 'LINK', 'CHANGE', 'STEP_UP'} or not contact or not challenge_id:
+    if len(key) < 32 or purpose not in {'REGISTER', 'LOGIN', 'LINK', 'CHANGE', 'STEP_UP', 'STAFF_VERIFY', 'CITIZEN_VERIFY'} or not contact or not challenge_id:
         raise ValueError('Invalid challenge binding inputs')
     if (purpose == 'REGISTER') != (request is not None):
         raise ValueError('Registration challenges must bind a registration payload')

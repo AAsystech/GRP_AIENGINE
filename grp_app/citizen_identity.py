@@ -105,7 +105,7 @@ class CitizenIdentity:
 
     def begin(self, purpose: str, contact: str, ip: str, registration: RegistrationRequest | None = None,
               session_token: str | None = None) -> uuid.UUID:
-        if purpose not in {'REGISTER', 'LOGIN', 'LINK'}:
+        if purpose not in {'REGISTER', 'LOGIN', 'LINK', 'STAFF_VERIFY', 'CITIZEN_VERIFY'}:
             raise IdentityFailure('invalid')
         try:
             channel, normalized = self._contact(contact)
@@ -124,6 +124,27 @@ class CitizenIdentity:
                         AND channel='EMAIL' AND normalized_value=:contact AND verified_at IS NULL AND retired_at IS NULL'''),
                         {'user': user_id, 'contact': normalized}).first()
                     if channel != 'EMAIL' or not pending:
+                        raise IdentityFailure('invalid')
+                if purpose == 'STAFF_VERIFY':
+                    user_id = connection.execute(text('''SELECT u.user_id FROM grp.users u
+                        JOIN grp.staff_profiles s ON s.user_id=u.user_id
+                        JOIN grp.user_contacts c ON c.user_id=u.user_id
+                        WHERE c.normalized_value=:contact AND c.channel=:channel
+                          AND c.retired_at IS NULL AND c.verified_at IS NULL
+                          AND u.account_state='PENDING' AND u.user_type='2'
+                          AND s.employment_status='PENDING' LIMIT 1 FOR UPDATE OF u'''),
+                        {'contact': normalized, 'channel': channel}).scalar_one_or_none()
+                    if user_id is None:
+                        raise IdentityFailure('invalid')
+                if purpose == 'CITIZEN_VERIFY':
+                    user_id = connection.execute(text('''SELECT u.user_id FROM grp.users u
+                        JOIN grp.user_contacts c ON c.user_id=u.user_id
+                        JOIN grp.user_addresses a ON a.user_id=u.user_id AND a.valid_to IS NULL
+                        WHERE c.normalized_value=:contact AND c.channel='SMS'
+                          AND c.retired_at IS NULL AND c.verified_at IS NULL
+                          AND u.account_state='PENDING' AND u.user_type='1' LIMIT 1 FOR UPDATE OF u'''),
+                        {'contact': normalized}).scalar_one_or_none()
+                    if user_id is None:
                         raise IdentityFailure('invalid')
                 self._throttle(connection, normalized, ip)
                 connection.execute(text('''INSERT INTO grp.auth_challenges
@@ -173,6 +194,154 @@ class CitizenIdentity:
             raise IdentityFailure('unavailable') from None
         return challenge
 
+    def begin_staff_verification(self, contact: str, ip: str) -> uuid.UUID:
+        """Send an OTP only for a pending staff contact; mask unknown accounts."""
+        try:
+            channel, normalized = self._contact(contact)
+        except ValueError:
+            raise IdentityFailure('invalid') from None
+        try:
+            with self.engine.connect() as connection:
+                pending = connection.execute(text('''SELECT 1 FROM grp.users u
+                    JOIN grp.staff_profiles s ON s.user_id=u.user_id
+                    JOIN grp.user_contacts c ON c.user_id=u.user_id
+                    WHERE c.normalized_value=:contact AND c.channel=:channel
+                      AND c.retired_at IS NULL AND c.verified_at IS NULL
+                      AND u.account_state='PENDING' AND u.user_type='2'
+                      AND s.employment_status='PENDING' LIMIT 1'''),
+                    {'contact': normalized, 'channel': channel}).first()
+            if pending:
+                return self.begin('STAFF_VERIFY', normalized, ip)
+            correlation = uuid.uuid4()
+            with self.engine.begin() as connection:
+                self._throttle(connection, normalized, ip)
+            self._failure(correlation, 'INVALID')
+            return uuid.uuid4()
+        except IdentityFailure:
+            raise
+        except SQLAlchemyError as exc:
+            _diagnostic(uuid.uuid4(), 'staff_verification_challenge', 'database', sqlstate=_sqlstate(exc))
+            raise IdentityFailure('unavailable') from None
+
+    def begin_provisioned_citizen_verification(self, contact: str, ip: str) -> uuid.UUID:
+        """Send an SMS OTP only for a pending administrator-provisioned citizen."""
+        try:
+            channel, normalized = self._contact(contact)
+        except ValueError:
+            raise IdentityFailure('invalid') from None
+        if channel != 'SMS':
+            raise IdentityFailure('invalid')
+        try:
+            with self.engine.connect() as connection:
+                pending = connection.execute(text('''SELECT 1 FROM grp.users u
+                    JOIN grp.user_contacts c ON c.user_id=u.user_id AND c.channel='SMS'
+                    JOIN grp.user_addresses a ON a.user_id=u.user_id AND a.valid_to IS NULL
+                    WHERE c.normalized_value=:contact AND c.retired_at IS NULL AND c.verified_at IS NULL
+                      AND u.account_state='PENDING' AND u.user_type='1' LIMIT 1'''),
+                    {'contact':normalized}).first()
+            if pending:
+                return self.begin('CITIZEN_VERIFY', normalized, ip)
+            correlation = uuid.uuid4()
+            with self.engine.begin() as connection:
+                self._throttle(connection, normalized, ip)
+            self._failure(correlation, 'INVALID')
+            return uuid.uuid4()
+        except IdentityFailure:
+            raise
+        except SQLAlchemyError as exc:
+            _diagnostic(uuid.uuid4(), 'citizen_verification_challenge', 'database', sqlstate=_sqlstate(exc))
+            raise IdentityFailure('unavailable') from None
+
+    def verify_provisioned_citizen(self, challenge: uuid.UUID, contact: str, otp: str) -> None:
+        try:
+            channel, normalized = self._contact(contact)
+        except ValueError:
+            self._failure(uuid.uuid4(), 'INVALID')
+            raise IdentityFailure('invalid') from None
+        if channel != 'SMS':
+            self._failure(uuid.uuid4(), 'INVALID')
+            raise IdentityFailure('invalid')
+        correlation = uuid.uuid4()
+        try:
+            with self.engine.connect() as connection:
+                user_id = connection.execute(text('''SELECT c.user_id FROM grp.auth_challenges h
+                    JOIN grp.user_contacts c ON c.user_id=h.user_id AND c.channel='SMS'
+                      AND c.normalized_value=:contact AND c.retired_at IS NULL AND c.verified_at IS NULL
+                    JOIN grp.users u ON u.user_id=c.user_id AND u.account_state='PENDING' AND u.user_type='1'
+                    JOIN grp.user_addresses a ON a.user_id=u.user_id AND a.valid_to IS NULL
+                    WHERE h.challenge_id=:id AND h.purpose='CITIZEN_VERIFY' AND h.channel='SMS'
+                      AND h.state='PENDING' AND h.expires_at>now()
+                      AND h.contact_hmac=:contact_hmac LIMIT 1'''),
+                    {'contact':normalized,'id':challenge,'contact_hmac':self._digest('CONTACT',normalized)}).scalar_one_or_none()
+            if user_id is None:
+                self._failure(correlation, 'INVALID')
+                raise IdentityFailure('invalid')
+            verified_contact, correlation = self._verify(challenge,'CITIZEN_VERIFY',normalized,otp)
+            with self.engine.begin() as connection:
+                self._context(connection,correlation,user_id)
+                updated = connection.execute(text('''UPDATE grp.user_contacts SET verified_at=now()
+                    WHERE user_id=:user AND channel='SMS' AND normalized_value=:contact
+                      AND verified_at IS NULL AND retired_at IS NULL'''),
+                    {'user':user_id,'contact':verified_contact})
+                if updated.rowcount != 1:
+                    raise IdentityFailure('invalid')
+                connection.execute(text('SELECT grp_api.activate_provisioned_citizen(:user,:challenge)'),
+                    {'user':user_id,'challenge':challenge})
+        except (IdentityFailure, SQLAlchemyError) as exc:
+            if isinstance(exc, SQLAlchemyError):
+                _diagnostic(correlation,'citizen_verification_commit','database',sqlstate=_sqlstate(exc))
+                self._failure(correlation,'INVALID')
+                raise IdentityFailure('unavailable') from None
+            raise
+
+    def verify_staff_contact(self, challenge: uuid.UUID, contact: str, otp: str) -> bool:
+        """Verify one staff contact; activate only after independent SMS and email proof."""
+        try:
+            channel, normalized = self._contact(contact)
+        except ValueError:
+            self._failure(uuid.uuid4(), 'INVALID')
+            raise IdentityFailure('invalid') from None
+        correlation = uuid.uuid4()
+        try:
+            with self.engine.connect() as connection:
+                user_id = connection.execute(text('''SELECT c.user_id FROM grp.auth_challenges h
+                    JOIN grp.user_contacts c ON c.user_id=h.user_id AND c.normalized_value=:contact
+                      AND c.channel=:channel AND c.retired_at IS NULL AND c.verified_at IS NULL
+                    JOIN grp.users u ON u.user_id=c.user_id AND u.account_state='PENDING' AND u.user_type='2'
+                    JOIN grp.staff_profiles s ON s.user_id=u.user_id AND s.employment_status='PENDING'
+                    WHERE h.challenge_id=:id AND h.purpose='STAFF_VERIFY' AND h.channel=:channel
+                      AND h.state='PENDING' AND h.expires_at>now()
+                      AND h.contact_hmac=:contact_hmac LIMIT 1'''),
+                    {'contact': normalized, 'channel': channel, 'id': challenge,
+                     'contact_hmac': self._digest('CONTACT', normalized)}).scalar_one_or_none()
+            if user_id is None:
+                self._failure(correlation, 'INVALID')
+                raise IdentityFailure('invalid')
+            verified_contact, correlation = self._verify(challenge, 'STAFF_VERIFY', normalized, otp)
+            with self.engine.begin() as connection:
+                account = connection.execute(text('''SELECT u.user_id FROM grp.users u
+                    JOIN grp.staff_profiles s ON s.user_id=u.user_id
+                    WHERE u.user_id=:user AND u.account_state='PENDING' AND u.user_type='2'
+                      AND s.employment_status='PENDING' FOR UPDATE OF u'''), {'user': user_id}).scalar_one_or_none()
+                if account is None:
+                    raise IdentityFailure('invalid')
+                self._context(connection, correlation, user_id)
+                updated = connection.execute(text('''UPDATE grp.user_contacts SET verified_at=now()
+                    WHERE user_id=:user AND channel=:channel AND normalized_value=:contact
+                      AND verified_at IS NULL AND retired_at IS NULL'''),
+                    {'user': user_id, 'channel': channel, 'contact': verified_contact})
+                if updated.rowcount != 1:
+                    raise IdentityFailure('invalid')
+                both_verified = connection.execute(text('SELECT grp_api.activate_verified_staff(:user,:challenge)'),
+                    {'user':user_id,'challenge':challenge}).scalar_one()
+            return bool(both_verified)
+        except (IdentityFailure, SQLAlchemyError) as exc:
+            if isinstance(exc, SQLAlchemyError):
+                _diagnostic(correlation, 'staff_verification_commit', 'database', sqlstate=_sqlstate(exc))
+                self._failure(correlation, 'INVALID')
+                raise IdentityFailure('unavailable') from None
+            raise
+
     def _verify(self, challenge: uuid.UUID, purpose: str, contact: str, otp: str,
                 registration: RegistrationRequest | None = None, session_token: str | None = None) -> tuple[str, uuid.UUID]:
         correlation = uuid.uuid4()
@@ -190,6 +359,7 @@ class CitizenIdentity:
                     RETURNING provider_request_ciphertext'''),
                     {'id': challenge, 'purpose': purpose, 'contact': self._digest('CONTACT', normalized), 'binding': binding}).first()
             if row is None:
+                _diagnostic(correlation, stage, 'challenge_unavailable')
                 self._failure(correlation, 'INVALID')
                 raise IdentityFailure('invalid')
             stage = 'challenge_decrypt'
@@ -260,26 +430,63 @@ class CitizenIdentity:
     def login(self, challenge: uuid.UUID, contact: str, otp: str) -> str:
         normalized, correlation = self._verify(challenge, 'LOGIN', contact, otp)
         token = new_session_token()
+        stage = 'account_lookup'
         try:
             with self.engine.begin() as connection:
                 user = connection.execute(text('''SELECT u.user_id FROM grp.users u JOIN grp.user_contacts c ON c.user_id=u.user_id
                     WHERE c.normalized_value=:contact AND c.retired_at IS NULL AND c.verified_at IS NOT NULL
-                      AND u.account_state='ACTIVE' AND u.is_active IS TRUE AND u.user_type='1'
-                      AND NOT EXISTS (SELECT 1 FROM grp.staff_profiles s WHERE s.user_id=u.user_id)'''),
+                      AND u.account_state='ACTIVE' AND u.is_active IS TRUE
+                      AND ((u.user_type='1' AND NOT EXISTS (SELECT 1 FROM grp.staff_profiles s WHERE s.user_id=u.user_id))
+                        OR (u.user_type='2' AND EXISTS (SELECT 1 FROM grp.staff_profiles s WHERE s.user_id=u.user_id
+                          AND s.employment_status='ACTIVE')
+                          AND EXISTS (SELECT 1 FROM grp.user_contacts m WHERE m.user_id=u.user_id AND m.channel='SMS'
+                            AND m.verified_at IS NOT NULL AND m.retired_at IS NULL)
+                          AND EXISTS (SELECT 1 FROM grp.user_contacts e WHERE e.user_id=u.user_id AND e.channel='EMAIL'
+                            AND e.verified_at IS NOT NULL AND e.retired_at IS NULL)))'''),
                     {'contact': normalized}).first()
                 if user is None:
+                    _diagnostic(correlation, 'login_commit', 'account_unavailable')
                     raise IdentityFailure('invalid')
                 self._context(connection, correlation, user.user_id)
+                stage = 'session_create'
                 connection.execute(text('''INSERT INTO grp.auth_sessions(session_id,user_id,token_digest,expires_at)
                     VALUES (:id,:user,:digest,now()+interval '8 hours')'''),
                     {'id': uuid.uuid4(), 'user': user.user_id, 'digest': session_digest(token, self.session_key)})
+                stage = 'challenge_consume'
                 result = connection.execute(text("UPDATE grp.auth_challenges SET state='CONSUMED',consumed_at=now() WHERE challenge_id=:id AND state='VERIFYING'"), {'id': challenge})
                 if result.rowcount != 1:
                     raise IdentityFailure('invalid')
             return token
-        except (SQLAlchemyError, IdentityFailure):
+        except SQLAlchemyError as exc:
+            _diagnostic(correlation, stage, 'database', sqlstate=_sqlstate(exc))
+            self._failure(correlation, 'INVALID')
+            raise IdentityFailure('unavailable') from None
+        except IdentityFailure:
+            _diagnostic(correlation, 'login_commit', 'invalid')
             self._failure(correlation, 'INVALID')
             raise IdentityFailure('invalid') from None
+
+    def principal(self, token: str) -> dict:
+        """Return the minimal active session identity for citizen or verified staff."""
+        try:
+            digest = session_digest(token, self.session_key)
+            with self.engine.connect() as connection:
+                row = connection.execute(text('''SELECT u.user_id,u.user_type,u.preferred_language
+                    FROM grp.auth_sessions s JOIN grp.users u ON u.user_id=s.user_id
+                    WHERE s.token_digest=:digest AND s.revoked_at IS NULL AND s.expires_at>now()
+                      AND u.account_state='ACTIVE' AND u.is_active IS TRUE
+                      AND ((u.user_type='1' AND NOT EXISTS (SELECT 1 FROM grp.staff_profiles x WHERE x.user_id=u.user_id))
+                        OR (u.user_type='2' AND EXISTS (SELECT 1 FROM grp.staff_profiles x WHERE x.user_id=u.user_id
+                          AND x.employment_status='ACTIVE')
+                          AND EXISTS (SELECT 1 FROM grp.user_contacts m WHERE m.user_id=u.user_id AND m.channel='SMS'
+                            AND m.verified_at IS NOT NULL AND m.retired_at IS NULL)
+                          AND EXISTS (SELECT 1 FROM grp.user_contacts e WHERE e.user_id=u.user_id AND e.channel='EMAIL'
+                            AND e.verified_at IS NOT NULL AND e.retired_at IS NULL)))'''), {'digest': digest}).mappings().first()
+                if row is None:
+                    raise IdentityFailure('unauthorized')
+                return dict(row)
+        except (ValueError, SQLAlchemyError):
+            raise IdentityFailure('unauthorized') from None
 
     def profile(self, token: str) -> dict:
         try:

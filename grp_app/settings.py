@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     msg91_widget_id: str = ''
     openrouter_enabled: bool = False
     openrouter_api_key: SecretStr | None = None
+    openrouter_allowed_providers: str = ''
     openrouter_base_url: str = 'https://openrouter.ai/api/v1'
     openrouter_reasoning_model: str = 'google/gemini-3.8-flash'
     openrouter_extraction_model: str = 'google/gemini-3.8-flash'

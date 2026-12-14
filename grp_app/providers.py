@@ -168,12 +168,15 @@ class OpenRouterClient:
         self._key, self._timeout, self._transport = api_key, timeout, transport
 
     def chat(self, model: str, messages: list[dict[str, Any]], response_schema: dict[str, Any], providers: list[str]) -> dict[str, Any]:
-        if not model.strip() or not messages or not response_schema or not providers:
-            raise ValueError('Model, messages, response schema and approved providers are required')
+        if not model.strip() or not messages or not response_schema:
+            raise ValueError('Model, messages and response schema are required')
+        routing = {'allow_fallbacks': False, 'zdr': True,
+                   'data_collection': 'deny', 'require_parameters': True}
+        if providers:
+            routing['only'] = providers
         payload = {'model': model, 'messages': messages,
                    'response_format': {'type': 'json_schema', 'json_schema': response_schema},
-                   'provider': {'only': providers, 'allow_fallbacks': False, 'zdr': True,
-                                'data_collection': 'deny', 'require_parameters': True}}
+                   'provider': routing}
         body = self._transport(self.BASE + 'chat/completions',
                                {'Authorization': 'Bearer ' + self._key, 'Content-Type': 'application/json'},
                                payload, self._timeout)

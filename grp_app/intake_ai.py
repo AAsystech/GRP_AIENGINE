@@ -24,8 +24,8 @@ class IntakeState(TypedDict, total=False):
 
 
 def build_understanding_graph(client: OpenRouterClient, model: str, allowed_providers: list[str]):
-    if not allowed_providers:
-        raise ValueError('Approved provider allowlist is required')
+    # An empty list means the account's explicitly chosen OpenRouter default
+    # routing. Each request still requires parameters and requests ZDR/data denial.
 
     def understand(state: IntakeState) -> IntakeState:
         text = state['text']

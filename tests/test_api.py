@@ -79,6 +79,30 @@ def test_geographic_database_failure_returns_generic_error(monkeypatch):
     assert 'sensitive detail' not in response.text
 
 
+def test_grievance_validation_never_echoes_private_submission_text():
+    with TestClient(app) as client:
+        response = client.post('/api/v1/grievances', json={
+            'idempotency_key': 'not-a-uuid', 'title': 'Private synthetic title',
+            'description': 'Private synthetic complaint body', 'language': 'en',
+            'incident_area_id': 3, 'source_channel': 'WEB'})
+    assert response.status_code == 422
+    assert response.json() == {'detail': 'Invalid request'}
+    assert 'Private synthetic' not in response.text
+
+
+def test_ai_understanding_requires_an_authenticated_session(monkeypatch):
+    service = MagicMock()
+    from grp_app.citizen_identity import IdentityFailure
+    service.profile.side_effect = IdentityFailure('unauthorized')
+    monkeypatch.setattr('grp_app.main.identity_service', lambda: service)
+    with TestClient(app) as client:
+        response = client.post('/api/v1/ai/intake/understanding', json={
+            'text': 'Private synthetic complaint text', 'language': 'en'})
+    assert response.status_code == 401
+    assert 'Private synthetic' not in response.text
+    service.profile.assert_called_once()
+
+
 def test_liveness_remains_independent_of_database_readiness(monkeypatch):
     monkeypatch.setattr("grp_app.main.schema_ready", lambda _: False)
     with TestClient(app) as client:
@@ -180,6 +204,7 @@ def test_runtime_status_reports_database_and_liquibase(monkeypatch):
     engine = MagicMock()
     engine.connect.return_value = context
     monkeypatch.setattr("grp_app.main.engine", engine)
+    monkeypatch.setattr("grp_app.main.settings.openrouter_enabled", False)
     with TestClient(app) as client:
         response = client.get("/api/v1/runtime/status")
         assert response.status_code == 200

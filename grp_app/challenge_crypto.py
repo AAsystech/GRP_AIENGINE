@@ -13,7 +13,7 @@ class ChallengeProtectionError(ValueError):
 
 
 def _aad(challenge_id: uuid.UUID, purpose: str) -> bytes:
-    if purpose not in {'REGISTER', 'LOGIN', 'LINK', 'CHANGE', 'STEP_UP'}:
+    if purpose not in {'REGISTER', 'LOGIN', 'LINK', 'CHANGE', 'STEP_UP', 'STAFF_VERIFY', 'CITIZEN_VERIFY'}:
         raise ChallengeProtectionError('Invalid challenge purpose')
     return b'grp-provider-request-v1\0' + challenge_id.bytes + b'\0' + purpose.encode('ascii')
 

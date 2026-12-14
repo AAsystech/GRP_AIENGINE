@@ -1,6 +1,6 @@
 # GRP-005 / DEV-02 — Citizen identity and profile
 
-Status: Draft for approval | Tier: 3 | Owner and reviewers: project owner to designate | Implementation approval: pending
+Status: Owner-authorized local implementation; security/privacy/domain review, staff provisioning and complete acceptance remain pending | Tier: 3 | Owner and reviewers: project owner to designate
 
 ## Source and authority
 
@@ -13,9 +13,10 @@ The project owner approved the business scope, passwordless email and mobile OTP
 - R-02a: Owner decision 2026-12-13: for a rural address, a village may satisfy the required settlement field and is displayed as a village; it is not reclassified as a city or town. Preserve its actual local-body relationship.
 - R-03: Authenticated citizens view/update their own permitted basic profile and residence, persistently, without fictitious mandatory data. English and Telugu accessible web and mobile journeys use generated contracts.
 - R-04: Link a new contact only to the currently authorized account after fresh proof of current account and new contact; uniqueness and transactions prevent reassignment or duplicate linking. Change/removal/recovery and lost or recycled numbers must follow approved security design; when proof is insufficient, fail closed and route to an approved recovery process, not an invented manual bypass.
-- R-05: Account authentication, verified channel control and official government identity are separate. No OTP result grants official identity. Provide a deterministic fail-closed eligibility boundary for future submission; no submission endpoint or UAT-01 success claim.
+- R-05: Account authentication, verified channel control and official government identity are separate. No OTP result grants official identity. Citizen text intake accepts a grievance only for a valid service-area record and preserves its original description; acceptance does not assert government identity, eligibility, priority or departmental responsibility. No UAT-01 success claim is made.
 - R-06: Real MSG91 delivery and server verification, secure sessions, DB persistence, least-privilege and audit are application capabilities; isolated fakes only in tests. Missing config fails closed. No OTP, tokens, credentials or unnecessary citizen details in logs.
 - R-07: Keep provider logic separate and preserve GRP-004. Every user requires mobile; staff require official organizational email as well, with both contacts verified independently. Officers, supervisors and administrators are provisioned only by authorized administrators; common sign-in resolves server-authorized roles without role self-selection. Geographic choices use validated, database-backed relationships. Privileged MFA policy, grievance functionality, real citizen data, hosted DB and production deployment require their respective approvals.
+- R-07a: Owner decision 2026-12-13: application authorization roles for Administrator, Officer and Supervisor are distinct from the 17 seeded government designations and five legacy system roles. Do not map or overwrite either reference set. No user receives an application role from reference-data initialization.
 
 ## Acceptance criteria
 

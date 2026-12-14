@@ -18,3 +18,10 @@ def test_request_id_encryption_binds_challenge_and_purpose():
             decrypt_request_id(key, wrong_id, wrong_purpose, first)
     with pytest.raises(ChallengeProtectionError):
         decrypt_request_id(key, challenge, 'LOGIN', first[:-1] + bytes([first[-1] ^ 1]))
+
+
+def test_provisioned_citizen_verification_request_id_is_protected():
+    key = bytes(range(32))
+    challenge = uuid.uuid4()
+    cipher = encrypt_request_id(key, challenge, 'CITIZEN_VERIFY', 'synthetic-request')
+    assert decrypt_request_id(key, challenge, 'CITIZEN_VERIFY', cipher) == 'synthetic-request'
