@@ -4,16 +4,45 @@ import sys
 from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient
+from fastapi import HTTPException
 
 import pytest
 
 from grp_app.database import assert_local_database_url, make_engine, schema_ready
-from grp_app.main import app
+from grp_app.main import AIIntakeRequest, GrievanceAttachmentUpload, _decode_attachment, app
 
 
 def test_liveness():
     with TestClient(app) as client:
         assert client.get("/health/live").json() == {"status": "alive"}
+
+
+def test_grievance_attachment_validation_and_repr_are_safe():
+    encoded = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j9z0AAAAASUVORK5CYII='
+    payload = GrievanceAttachmentUpload(file_name='synthetic.png', content_type='image/png', content_base64=encoded)
+    content, digest = _decode_attachment(payload)
+    assert content.startswith(b'\x89PNG\r\n\x1a\n')
+    assert digest.hex() == '300c37bff98beb89a137c551d2ed6884db314998944fe9c1d8d58e195a95d8c0'
+    assert encoded not in repr(payload)
+
+    mismatched = GrievanceAttachmentUpload(file_name='synthetic.png', content_type='image/png',
+                                           content_base64='JVBERi0xLjQ=')
+    with pytest.raises(HTTPException) as error:
+        _decode_attachment(mismatched)
+    assert getattr(error.value, 'status_code', None) == 422
+
+
+def test_ai_intake_accepts_voice_transcript_length_and_bounds_clarification_history():
+    from pydantic import ValidationError
+
+    exchange = {'question': 'When did it begin?', 'answer': 'Yesterday'}
+    request = AIIntakeRequest(text='x' * 10_000, language='en', clarification_history=[exchange] * 5)
+    assert len(request.text) == 10_000
+    assert len(request.clarification_history) == 5
+    with pytest.raises(ValidationError):
+        AIIntakeRequest(text='x' * 10_001, language='en')
+    with pytest.raises(ValidationError):
+        AIIntakeRequest(text='Issue', language='en', clarification_history=[exchange] * 6)
 
 
 def test_identity_validation_does_not_echo_sensitive_input():
@@ -210,7 +239,7 @@ def test_runtime_status_reports_database_and_liquibase(monkeypatch):
         assert response.status_code == 200
         assert response.json() == {
             "api": "ready", "database": "ready", "liquibase": "tracking",
-            "workflow": "ready", "provider": "deterministic-mock",
+            "workflow": "ready", "provider": "deterministic-mock", "content_ai": "unavailable",
         }
 
 
@@ -227,6 +256,44 @@ def test_runtime_status_reports_unavailable_migration_history(monkeypatch):
     assert response.status_code == 200
     assert response.json()["database"] == "ready"
     assert response.json()["liquibase"] == "unavailable"
+
+
+def test_ai_content_requires_recorded_privacy_approval_before_provider_call(monkeypatch, caplog):
+    from grp_app.citizen_identity import IdentityFailure
+
+    service = MagicMock()
+    service.profile.return_value = {'user_id': 91}
+    monkeypatch.setattr('grp_app.main.identity_service', lambda: service)
+    monkeypatch.setattr('grp_app.main.settings.openrouter_enabled', True)
+    monkeypatch.setattr('grp_app.main.settings.openrouter_api_key', 'synthetic-test-key')
+    monkeypatch.setattr('grp_app.main.settings.openrouter_grievance_content_approved', False)
+    monkeypatch.setattr('grp_app.main.OpenRouterClient', lambda *args, **kwargs: pytest.fail('provider must not be called'))
+    with caplog.at_level('WARNING', logger='uvicorn.error'), TestClient(app) as client:
+        response = client.post('/api/v1/ai/intake/understanding', json={
+            'text': 'Synthetic private detail must not be forwarded', 'language': 'en',
+            'external_ai_consent': True},
+            cookies={'grp_session': 'synthetic-session'})
+    assert response.status_code == 503
+    assert response.json() == {'detail': 'AI assistance is unavailable'}
+    assert 'privacy_approval_pending' in caplog.text
+    assert 'Synthetic private detail' not in caplog.text
+
+
+def test_runtime_status_shows_openrouter_privacy_gate_without_secret(monkeypatch):
+    connection = MagicMock()
+    connection.execute.side_effect = [MagicMock(), MagicMock(scalar_one=lambda: True)]
+    context = MagicMock()
+    context.__enter__.return_value = connection
+    engine = MagicMock()
+    engine.connect.return_value = context
+    monkeypatch.setattr('grp_app.main.engine', engine)
+    monkeypatch.setattr('grp_app.main.settings.openrouter_enabled', True)
+    monkeypatch.setattr('grp_app.main.settings.openrouter_grievance_content_approved', False)
+    with TestClient(app) as client:
+        response = client.get('/api/v1/runtime/status')
+    assert response.status_code == 200
+    assert response.json()['provider'] == 'openrouter'
+    assert response.json()['content_ai'] == 'approval_pending'
 
 
 def test_malformed_provider_output_is_sanitized(monkeypatch):

@@ -72,6 +72,7 @@ class TransportResponse(dict):
 
 
 Transport = Callable[[str, dict[str, str], dict[str, Any], float], dict[str, Any]]
+BinaryTransport = Callable[[str, dict[str, str], dict[str, Any], float], tuple[bytes, str, int | None]]
 
 
 def json_transport(url: str, headers: dict[str, str], payload: dict[str, Any], timeout: float) -> dict[str, Any]:
@@ -114,6 +115,46 @@ def json_transport(url: str, headers: dict[str, str], payload: dict[str, Any], t
         raise ProviderError('Provider request failed', category='network') from None
     except ValueError:
         raise ProviderError('Provider returned an invalid response', category='invalid_response') from None
+
+
+def binary_json_transport(url: str, headers: dict[str, str], payload: dict[str, Any], timeout: float) -> tuple[bytes, str, int | None]:
+    """Send JSON and receive bounded audio bytes without retaining/logging them."""
+    request = Request(url, data=json.dumps(payload).encode('utf-8'), headers=headers, method='POST')
+
+    class NoRedirect(HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, hdrs, newurl):
+            return None
+
+    try:
+        with build_opener(NoRedirect()).open(request, timeout=timeout) as response:
+            data = response.read(20_000_001)
+            status = response.status
+            content_type = response.headers.get('Content-Type', '').split(';', 1)[0].strip().lower()
+        if len(data) > 20_000_000:
+            raise ProviderError('Provider response exceeded the audio limit', category='response_too_large', http_status=status)
+        if not content_type.startswith('audio/'):
+            raise ProviderError('Provider returned an invalid audio response', category='invalid_response', http_status=status)
+        return data, content_type, status
+    except HTTPError as exc:
+        try:
+            body = json.loads(exc.read(1_000_001))
+        except (ValueError, OSError):
+            body = None
+        category = provider_error_category(body) if isinstance(body, dict) else 'http_error'
+        raise ProviderError('Provider request failed', category=category, http_status=exc.code,
+                            business_status='rejected' if isinstance(body, dict) else 'unknown',
+                            markers=provider_error_markers(body)) from None
+    except URLError as exc:
+        reason = exc.reason
+        category = ('tls' if isinstance(reason, ssl.SSLError) else 'dns' if isinstance(reason, socket.gaierror)
+                    else 'timeout' if isinstance(reason, (TimeoutError, socket.timeout)) else 'network')
+        raise ProviderError('Provider request failed', category=category) from None
+    except ssl.SSLError:
+        raise ProviderError('Provider request failed', category='tls') from None
+    except TimeoutError:
+        raise ProviderError('Provider request failed', category='timeout') from None
+    except OSError:
+        raise ProviderError('Provider request failed', category='network') from None
 
 
 class MSG91Client:
@@ -162,24 +203,33 @@ class MSG91Client:
 class OpenRouterClient:
     BASE = 'https://openrouter.ai/api/v1/'
 
-    def __init__(self, api_key: str, timeout: float = 20, transport: Transport = json_transport):
+    def __init__(self, api_key: str, timeout: float = 20, transport: Transport = json_transport,
+                 binary_transport: BinaryTransport = binary_json_transport):
         if not api_key.strip() or not 0 < timeout <= 120:
             raise ValueError('OpenRouter configuration is incomplete')
         self._key, self._timeout, self._transport = api_key, timeout, transport
+        self._binary_transport = binary_transport
+        self.last_http_status: int | None = None
+
+    @staticmethod
+    def _safe_routing(providers: list[str]) -> dict[str, Any]:
+        routing: dict[str, Any] = {'allow_fallbacks': False, 'zdr': True,
+                                   'data_collection': 'deny', 'require_parameters': True}
+        if providers:
+            routing['only'] = providers
+        return routing
 
     def chat(self, model: str, messages: list[dict[str, Any]], response_schema: dict[str, Any], providers: list[str]) -> dict[str, Any]:
         if not model.strip() or not messages or not response_schema:
             raise ValueError('Model, messages and response schema are required')
-        routing = {'allow_fallbacks': False, 'zdr': True,
-                   'data_collection': 'deny', 'require_parameters': True}
-        if providers:
-            routing['only'] = providers
+        routing = self._safe_routing(providers)
         payload = {'model': model, 'messages': messages,
                    'response_format': {'type': 'json_schema', 'json_schema': response_schema},
                    'provider': routing}
         body = self._transport(self.BASE + 'chat/completions',
                                {'Authorization': 'Bearer ' + self._key, 'Content-Type': 'application/json'},
                                payload, self._timeout)
+        self.last_http_status = getattr(body, 'http_status', None)
         try:
             result = json.loads(body['choices'][0]['message']['content'])
             if not isinstance(result, dict):
@@ -195,3 +245,45 @@ class OpenRouterClient:
             return output_type.model_validate(result, strict=True)
         except ValidationError:
             raise ProviderError('OpenRouter output failed local schema validation') from None
+
+    def transcribe(self, model: str, audio: bytes, audio_format: str,
+                   language: str | None, providers: list[str]) -> str:
+        """Transcribe a bounded recording through OpenRouter's dedicated STT API."""
+        if not model.strip() or not audio or len(audio) > 15_000_000:
+            raise ValueError('A recording between 1 byte and 15 MB is required')
+        normalized_format = audio_format.casefold().lstrip('.').strip()
+        if normalized_format not in {'wav', 'mp3', 'flac', 'm4a', 'webm'}:
+            raise ValueError('Unsupported recording format')
+        payload: dict[str, Any] = {
+            'model': model,
+            'input_audio': {'data': __import__('base64').b64encode(audio).decode('ascii'), 'format': normalized_format},
+            'provider': self._safe_routing(providers),
+        }
+        if language in {'en', 'te'}:
+            payload['language'] = language
+        body = self._transport(self.BASE + 'audio/transcriptions',
+                               {'Authorization': 'Bearer ' + self._key, 'Content-Type': 'application/json'},
+                               payload, self._timeout)
+        self.last_http_status = getattr(body, 'http_status', None)
+        transcript = body.get('text')
+        if not isinstance(transcript, str) or not transcript.strip() or len(transcript) > 20_000:
+            raise ProviderError('OpenRouter returned invalid transcription output', category='invalid_response',
+                                http_status=self.last_http_status)
+        return transcript.strip()
+
+    def synthesize_speech(self, model: str, text: str, voice: str,
+                          providers: list[str]) -> tuple[bytes, str]:
+        """Return bounded MP3 bytes; callers must avoid logging or persisting them."""
+        if not model.strip() or not voice.strip() or not 1 <= len(text.strip()) <= 5_000:
+            raise ValueError('Model, voice and bounded speech text are required')
+        payload = {'model': model, 'input': text.strip(), 'voice': voice,
+                   'response_format': 'mp3', 'provider': self._safe_routing(providers)}
+        data, content_type, status = self._binary_transport(
+            self.BASE + 'audio/speech',
+            {'Authorization': 'Bearer ' + self._key, 'Content-Type': 'application/json'},
+            payload, self._timeout)
+        self.last_http_status = status
+        if not data or content_type not in {'audio/mpeg', 'audio/mp3'}:
+            raise ProviderError('OpenRouter returned invalid speech output', category='invalid_response',
+                                http_status=status)
+        return data, content_type

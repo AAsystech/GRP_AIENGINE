@@ -48,6 +48,11 @@ def test_graph_calls_provider_and_rejects_schema_invalid_output():
     graph = build_understanding_graph(OpenRouterClient('synthetic-key', transport=transport), 'candidate-model', ['approved-provider'])
     assert graph.invoke({'text': 'Synthetic issue'})['result'].subject == 'Example'
     assert calls[0]['provider']['only'] == ['approved-provider']
+    graph.invoke({'text': 'Synthetic issue', 'clarification_history': [
+        {'question': 'When did it start?', 'answer': 'Yesterday'}]})
+    user_context = json.loads(calls[1]['messages'][1]['content'])
+    assert user_context['citizen_narrative'] == 'Synthetic issue'
+    assert user_context['clarification_history'] == [{'question': 'When did it start?', 'answer': 'Yesterday'}]
     response['language'] = 'unsupported'
     with pytest.raises(ProviderError, match='schema validation'):
         graph.invoke({'text': 'Synthetic issue'})

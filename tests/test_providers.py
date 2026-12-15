@@ -116,6 +116,48 @@ def test_openrouter_supports_owner_selected_default_routing_and_fails_on_invalid
         client.chat('model', [{'role': 'user', 'content': 'synthetic'}], {'name': 'result'}, ['approved'])
 
 
+def test_openrouter_transcription_uses_safe_routing_and_returns_only_validated_text():
+    calls = []
+
+    def transport(url, headers, payload, timeout):
+        calls.append((url, headers, payload, timeout))
+        return {'text': 'Synthetic Telugu voice transcript'}
+
+    client = OpenRouterClient('synthetic-key', transport=transport)
+    assert client.transcribe('openai/whisper-large-v3', b'synthetic-audio', 'webm', 'te', []) == 'Synthetic Telugu voice transcript'
+    url, headers, payload, _ = calls[0]
+    assert url.endswith('/audio/transcriptions')
+    assert headers == {'Authorization': 'Bearer synthetic-key', 'Content-Type': 'application/json'}
+    assert payload['input_audio']['format'] == 'webm'
+    assert payload['input_audio']['data'] == base64.b64encode(b'synthetic-audio').decode('ascii')
+    assert payload['language'] == 'te'
+    assert payload['provider']['zdr'] is True
+    assert payload['provider']['data_collection'] == 'deny'
+    assert payload['provider']['allow_fallbacks'] is False
+    client = OpenRouterClient('synthetic-key', transport=lambda *args: {'text': ''})
+    with pytest.raises(ProviderError, match='invalid transcription'):
+        client.transcribe('model', b'audio', 'wav', None, [])
+
+
+def test_openrouter_speech_returns_bounded_audio_and_safe_routing():
+    calls = []
+
+    def binary_transport(url, headers, payload, timeout):
+        calls.append((url, headers, payload, timeout))
+        return b'\xFF\xFBsynthetic-mp3', 'audio/mpeg', 200
+
+    client = OpenRouterClient('synthetic-key', binary_transport=binary_transport)
+    audio, content_type = client.synthesize_speech('synthetic-model', 'Synthetic confirmation', 'synthetic-voice', [])
+    assert audio.startswith(b'\xFF\xFB') and content_type == 'audio/mpeg'
+    url, headers, payload, _ = calls[0]
+    assert url.endswith('/audio/speech')
+    assert payload['response_format'] == 'mp3'
+    assert payload['provider']['zdr'] is True
+    assert payload['provider']['data_collection'] == 'deny'
+    assert payload['provider']['allow_fallbacks'] is False
+    assert client.last_http_status == 200
+
+
 def test_enabled_integrations_require_configuration():
     with pytest.raises(ValidationError):
         Settings(_env_file=None, msg91_enabled=True)
@@ -123,6 +165,8 @@ def test_enabled_integrations_require_configuration():
         Settings(_env_file=None, openrouter_enabled=True)
     with pytest.raises(ValidationError):
         Settings(_env_file=None, openrouter_base_url='https://untrusted.example/api/v1')
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, openrouter_grievance_content_approved=True)
     with pytest.raises(ValidationError):
         Settings(_env_file=None, identity_enabled=True, msg91_enabled=True, msg91_auth_key='key', msg91_widget_id='id')
 

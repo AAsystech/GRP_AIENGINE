@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     openrouter_tts_voice_en: str = ''
     openrouter_tts_voice_te: str = ''
     openrouter_embedding_model: str = 'openai/text-embedding-3-small'
+    # External processing of grievance text, audio, location or attachments
+    # requires a separately recorded privacy approval. Credentials alone do
+    # not enable this gate.
+    openrouter_grievance_content_approved: bool = False
+    openrouter_grievance_approval_reference: str = ''
     provider_timeout_seconds: float = Field(default=20, gt=0, le=120)
     identity_enabled: bool = False
     identity_challenge_encryption_key: SecretStr | None = None
@@ -45,6 +50,8 @@ class Settings(BaseSettings):
             raise ValueError('OpenRouter base URL must be the approved HTTPS endpoint')
         if self.openrouter_enabled and not all((self.openrouter_reasoning_model.strip(), self.openrouter_extraction_model.strip(), self.openrouter_planning_model.strip(), self.openrouter_vision_model.strip(), self.openrouter_stt_model.strip(), self.openrouter_tts_model.strip(), self.openrouter_embedding_model.strip())):
             raise ValueError('Enabled OpenRouter requires model identifiers')
+        if self.openrouter_grievance_content_approved and not self.openrouter_grievance_approval_reference.strip():
+            raise ValueError('Approved grievance processing requires an approval reference')
         if self.identity_enabled:
             if not self.msg91_enabled:
                 raise ValueError('Identity requires MSG91 to be enabled')

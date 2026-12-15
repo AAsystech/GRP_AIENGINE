@@ -2,16 +2,17 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
-from typing import Literal
+from typing import Any, Literal
 import hashlib
 import json
 import logging
+import re
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -24,13 +25,39 @@ from grp_app.citizen_identity import CitizenIdentity, IdentityFailure
 from grp_app.identity_contracts import ProfileUpdate, RegistrationRequest, normalize_email, normalize_mobile
 from grp_app.providers import MSG91Client
 from grp_app.providers import OpenRouterClient, ProviderError
-from grp_app.intake_ai import IntakeUnderstanding, build_understanding_graph
+from grp_app.intake_ai import (IntakeUnderstanding, build_case_processing_graph, build_speech_graph,
+                               build_understanding_graph, build_voice_intake_graph)
 import base64
 import ipaddress
 import uuid
 
 engine = make_engine()
 logger = logging.getLogger('uvicorn.error')
+
+
+def safe_database_diagnostics(exc: Exception) -> tuple[str, str, str, str]:
+    original = getattr(exc, 'orig', None)
+    diag = getattr(original, 'diag', None)
+    sqlstate = getattr(original, 'sqlstate', None)
+    primary = getattr(diag, 'message_primary', None)
+
+    diagnostic_column = getattr(diag, 'column_name', None)
+    if not diagnostic_column and isinstance(primary, str):
+        match = re.fullmatch(r'column "([A-Za-z_][A-Za-z0-9_]*)" does not exist', primary)
+        if match:
+            diagnostic_column = match.group(1)
+
+    def identifier(value: object) -> str:
+        if isinstance(value, str) and len(value) <= 63 and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', value):
+            return value
+        return 'unavailable'
+
+    return (
+        sqlstate if isinstance(sqlstate, str) and re.fullmatch(r'[0-9A-Z]{5}', sqlstate) else 'unavailable',
+        identifier(diagnostic_column),
+        identifier(getattr(diag, 'table_name', None)),
+        identifier(getattr(diag, 'constraint_name', None)),
+    )
 
 
 @asynccontextmanager
@@ -76,6 +103,9 @@ async def validation_error(request: Request, exc: RequestValidationError):
     if request.url.path.startswith('/api/v1/admin/'):
         return JSONResponse(status_code=422, content={'detail': 'Invalid request'},
                             headers={'Cache-Control': 'no-store'})
+    if request.url.path.startswith('/api/v1/staff/'):
+        return JSONResponse(status_code=422, content={'detail': 'Invalid request'},
+                            headers={'Cache-Control': 'no-store'})
     return await request_validation_exception_handler(request, exc)
 
 
@@ -90,6 +120,7 @@ class RuntimeStatus(BaseModel):
     liquibase: Literal["tracking", "unavailable"]
     workflow: Literal["ready", "unavailable"]
     provider: Literal["deterministic-mock", "openrouter"]
+    content_ai: Literal["ready", "approval_pending", "unavailable"]
 
 
 class CountryOption(BaseModel):
@@ -178,14 +209,27 @@ class AdminStaffOptions(BaseModel):
     designations: list[AdminStaffOption]
 
 
+class GrievanceAttachmentUpload(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    file_name: str = Field(min_length=1, max_length=255)
+    content_type: Literal['image/jpeg','image/png','application/pdf']
+    content_base64: str = Field(min_length=8, max_length=13_400_000, repr=False)
+
+
 class GrievanceSubmitRequest(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     idempotency_key: uuid.UUID
-    title: str = Field(min_length=1, max_length=200)
+    title: str | None = Field(default=None, min_length=1, max_length=200)
     description: str = Field(min_length=1, max_length=10000)
     language: Literal['en', 'te']
-    incident_area_id: int = Field(gt=0)
+    incident_area_id: int | None = Field(default=None, gt=0)
+    location_source: Literal['CITIZEN_TEXT_CONFIRMATION','CITIZEN_SELECTED','UNRESOLVED'] | None = None
+    input_mode: Literal['TEXT','VOICE'] = 'TEXT'
+    ai_draft_id: uuid.UUID | None = None
+    confirmed_summary: str | None = Field(default=None, max_length=2000)
+    external_ai_consent: bool = False
     source_channel: Literal['WEB', 'MOBILE']
+    attachment: GrievanceAttachmentUpload | None = None
 
 
 class GrievanceRecord(BaseModel):
@@ -196,14 +240,97 @@ class GrievanceRecord(BaseModel):
     created_at: datetime
     description: str
     language_code: str
-    incident_area_id: int
+    priority: str | None = None
+    incident_area_id: int | None
     area_label: str
+    summary: str | None = None
+    department_name: str | None = None
+    officer_name: str | None = None
+    officer_designation: str | None = None
+    officer_public_email: str | None = None
+    routing_state: str | None = None
+    routing_reason: str | None = None
+    status_history: list[dict[str, object]] = Field(default_factory=list)
+
+
+class ClarificationExchange(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    question: str = Field(min_length=1, max_length=500)
+    answer: str = Field(min_length=1, max_length=1000)
 
 
 class AIIntakeRequest(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
-    text: str = Field(min_length=1, max_length=5000)
+    text: str = Field(min_length=1, max_length=10000)
     language: Literal['en', 'te']
+    external_ai_consent: bool = False
+    clarification_history: list[ClarificationExchange] = Field(default_factory=list, max_length=5)
+
+
+class AIVoiceIntakeRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    audio_base64: str = Field(min_length=8, max_length=13_400_000, repr=False)
+    audio_format: Literal['webm','m4a','mp4','wav','mp3']
+    language: Literal['en','te']
+    external_ai_consent: bool = False
+
+
+class AISpeechRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    text: str = Field(min_length=1, max_length=1000)
+    language: Literal['en','te']
+    external_ai_consent: bool = False
+
+
+class LocationSearchResult(BaseModel):
+    area_id: int
+    country_id: int
+    parent_area_id: int | None
+    area_kind: str
+    label: str
+    parent_path: str
+    official_code: str | None
+
+
+class AIIntakeResponse(IntakeUnderstanding):
+    draft_id: uuid.UUID
+    transcript: str = Field(max_length=10000)
+    location_matches: list[LocationSearchResult] = Field(default_factory=list, max_length=50)
+
+
+class LocationConfirmationRequest(BaseModel):
+    area_id: int = Field(gt=0)
+
+
+class CitizenMessage(BaseModel):
+    ticket_id: int
+    ticket_number: str
+    comment_text: str
+    created_at: datetime
+
+
+class AttachmentRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    file_name: str = Field(min_length=1, max_length=255)
+    content_type: Literal['image/jpeg','image/png','application/pdf']
+    content_base64: str = Field(min_length=8, max_length=13_400_000, repr=False)
+
+
+def _decode_attachment(payload: GrievanceAttachmentUpload | AttachmentRequest) -> tuple[bytes, bytes]:
+    try:
+        content = base64.b64decode(payload.content_base64, validate=True)
+    except (ValueError, base64.binascii.Error):
+        raise HTTPException(status_code=422, detail='Invalid attachment') from None
+    if not content or len(content) > 10_000_000:
+        raise HTTPException(status_code=413, detail='Attachment is too large')
+    valid_signature = {
+        'application/pdf': content.startswith(b'%PDF-'),
+        'image/png': content.startswith(b'\x89PNG\r\n\x1a\n'),
+        'image/jpeg': content.startswith(b'\xff\xd8\xff'),
+    }[payload.content_type]
+    if not valid_signature:
+        raise HTTPException(status_code=422, detail='Attachment type does not match its content')
+    return content, hashlib.sha256(content).digest()
 
 
 class ApplicationAccess(BaseModel):
@@ -228,7 +355,35 @@ class StaffDashboard(BaseModel):
     department_names: list[str]
     roles: list[str]
     permissions: list[str]
+    availability_status: Literal['AVAILABLE','UNAVAILABLE','UNKNOWN'] | None
     work_queue: list[StaffQueueItem]
+
+
+class StaffAvailabilityRequest(BaseModel):
+    status: Literal['AVAILABLE','UNAVAILABLE']
+
+
+class StaffPlanAction(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    description: str = Field(min_length=1, max_length=500)
+    evidence_to_collect: list[str] = Field(default_factory=list, max_length=5)
+
+
+class StaffPlanReviewRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    decision: Literal['APPROVE','REJECT','MODIFY']
+    note: str | None = Field(default=None, max_length=2000)
+    actions: list[StaffPlanAction] | None = Field(default=None, min_length=1, max_length=8)
+
+
+class StaffCommentRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    comment_text: str = Field(min_length=1, max_length=2000)
+    visibility: Literal['PUBLIC','INTERNAL'] = 'PUBLIC'
+
+
+class LanguageUpdate(BaseModel):
+    language: Literal['en','te']
 
 
 def read_application_access(actor: int) -> dict[str, list[str]]:
@@ -258,6 +413,20 @@ def check_identity_origin(request: Request) -> None:
 def identity_error(exc: IdentityFailure):
     code = {'rate_limit': 429, 'invalid': 400, 'unauthorized': 401, 'unavailable': 503}.get(exc.code, 503)
     raise HTTPException(status_code=code, detail='Unable to complete the request') from None
+
+
+def authenticated_principal(request: Request) -> dict[str, Any]:
+    try:
+        return identity_service().principal(request.cookies.get('grp_session', ''))
+    except IdentityFailure as exc:
+        identity_error(exc)
+
+
+def authenticated_staff_principal(request: Request) -> dict[str, Any]:
+    principal = authenticated_principal(request)
+    if principal['user_type'] != '2':
+        raise HTTPException(status_code=403, detail='Access is not permitted')
+    return principal
 
 
 @app.post('/api/v1/identity/registration/challenges', tags=['identity'])
@@ -335,6 +504,26 @@ def identity_access(request: Request, response: Response):
     except Exception:
         logger.warning('identity correlation_id=%s operation=application_access category=authorization_unavailable', correlation)
         raise HTTPException(status_code=503, detail='Unable to complete the request') from None
+
+
+@app.post('/api/v1/identity/language', tags=['identity'])
+def identity_update_language(payload: LanguageUpdate, request: Request, response: Response):
+    check_identity_origin(request)
+    response.headers['Cache-Control'] = 'no-store'
+    principal = authenticated_principal(request)
+    correlation = uuid.uuid4()
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("SELECT set_config('grp.actor_user_id',:actor,true)"),
+                               {'actor': str(principal['user_id'])})
+            connection.execute(text('SELECT grp_api.set_preferred_language(:actor,:language,:correlation)'), {
+                'actor': principal['user_id'], 'language': payload.language, 'correlation': correlation})
+        return {'status': 'updated', 'preferred_language': payload.language}
+    except Exception as exc:
+        sqlstate, _, _, _ = safe_database_diagnostics(exc)
+        logger.warning('identity correlation_id=%s operation=language_update category=database sqlstate=%s',
+                       correlation, sqlstate)
+        raise HTTPException(status_code=503, detail='Unable to update language preference') from None
 
 
 def audit_bootstrap_denial(correlation: uuid.UUID, reason: str = 'UNAUTHORIZED') -> None:
@@ -549,12 +738,7 @@ def staff_verification_complete(payload: StaffVerificationCompleteRequest, reque
 @app.get('/api/v1/staff/dashboard', response_model=StaffDashboard, tags=['staff'])
 def staff_dashboard(request: Request, response: Response):
     response.headers['Cache-Control'] = 'no-store'
-    try:
-        principal = identity_service().principal(request.cookies.get('grp_session', ''))
-    except IdentityFailure as exc:
-        identity_error(exc)
-    if principal['user_type'] != '2':
-        raise HTTPException(status_code=403, detail='Access is not permitted')
+    principal = authenticated_staff_principal(request)
     correlation = uuid.uuid4()
     try:
         with engine.begin() as connection:
@@ -567,13 +751,137 @@ def staff_dashboard(request: Request, response: Response):
             if not dashboard:
                 raise HTTPException(status_code=403, detail='Access is not permitted')
             queue = connection.execute(text('SELECT * FROM grp_api.current_staff_work_queue() ORDER BY created_at DESC')).mappings().all()
+            availability = None
+            if 'OFFICER' in access['roles'] or 'SUPERVISOR' in access['roles']:
+                availability = connection.execute(text('SELECT grp_api.current_staff_availability()')).scalar_one()
             return StaffDashboard(**dashboard, preferred_language=principal['preferred_language'], **access,
+                                  availability_status=availability,
                                   work_queue=[StaffQueueItem(**item) for item in queue])
     except HTTPException:
         raise
     except Exception:
         logger.warning('identity correlation_id=%s operation=staff_dashboard category=authorization_unavailable', correlation)
         raise HTTPException(status_code=503, detail='Unable to complete the request') from None
+
+
+@app.get('/api/v1/staff/cases/{ticket_id}', tags=['staff'])
+def staff_case_detail(ticket_id: int, request: Request, response: Response):
+    response.headers['Cache-Control'] = 'no-store'
+    principal = authenticated_staff_principal(request)
+    correlation = uuid.uuid4()
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("SELECT set_config('grp.actor_user_id',:actor,true)"),
+                               {'actor': str(principal['user_id'])})
+            case = connection.execute(text('SELECT grp_api.staff_case_detail(:actor,:ticket)'), {
+                'actor': principal['user_id'], 'ticket': ticket_id}).scalar_one_or_none()
+        if case is None:
+            raise HTTPException(status_code=404, detail='Case is unavailable')
+        return case
+    except HTTPException:
+        raise
+    except Exception as exc:
+        sqlstate, _, _, _ = safe_database_diagnostics(exc)
+        if sqlstate == '42501':
+            raise HTTPException(status_code=404, detail='Case is unavailable') from None
+        logger.warning('grievance correlation_id=%s operation=staff_case_detail category=database sqlstate=%s',
+                       correlation, sqlstate)
+        raise HTTPException(status_code=503, detail='Unable to load this case') from None
+
+
+@app.post('/api/v1/staff/availability', tags=['staff'])
+def staff_set_availability(payload: StaffAvailabilityRequest, request: Request, response: Response):
+    check_identity_origin(request)
+    response.headers['Cache-Control'] = 'no-store'
+    principal = authenticated_staff_principal(request)
+    correlation = uuid.uuid4()
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("SELECT set_config('grp.actor_user_id',:actor,true)"),
+                               {'actor': str(principal['user_id'])})
+            connection.execute(text('SELECT grp_api.set_staff_availability(:actor,:status,:correlation)'), {
+                'actor': principal['user_id'], 'status': payload.status, 'correlation': correlation})
+        return {'availability_status': payload.status}
+    except Exception as exc:
+        sqlstate, _, _, _ = safe_database_diagnostics(exc)
+        logger.warning('grievance correlation_id=%s operation=staff_availability category=database sqlstate=%s',
+                       correlation, sqlstate)
+        raise HTTPException(status_code=403 if sqlstate == '42501' else 503,
+                            detail='Availability could not be updated') from None
+
+
+@app.post('/api/v1/staff/cases/{ticket_id}/start-work', tags=['staff'])
+def staff_start_work(ticket_id: int, request: Request, response: Response):
+    check_identity_origin(request)
+    response.headers['Cache-Control'] = 'no-store'
+    principal = authenticated_staff_principal(request)
+    correlation = uuid.uuid4()
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("SELECT set_config('grp.actor_user_id',:actor,true)"),
+                               {'actor': str(principal['user_id'])})
+            status = connection.execute(text('SELECT grp_api.start_staff_work(:actor,:ticket,:correlation)'), {
+                'actor': principal['user_id'], 'ticket': ticket_id, 'correlation': correlation}).scalar_one()
+        return {'current_status': status}
+    except Exception as exc:
+        sqlstate, _, _, _ = safe_database_diagnostics(exc)
+        logger.warning('grievance correlation_id=%s operation=staff_start_work category=database sqlstate=%s',
+                       correlation, sqlstate)
+        code = 403 if sqlstate == '42501' else 409 if sqlstate == '40001' else 503
+        raise HTTPException(status_code=code, detail='Work could not be started') from None
+
+
+@app.post('/api/v1/staff/cases/{ticket_id}/action-plans/{plan_id}/review', tags=['staff'])
+def staff_review_action_plan(ticket_id: int, plan_id: int, payload: StaffPlanReviewRequest,
+                             request: Request, response: Response):
+    check_identity_origin(request)
+    response.headers['Cache-Control'] = 'no-store'
+    principal = authenticated_staff_principal(request)
+    if payload.decision == 'MODIFY' and not payload.actions:
+        raise HTTPException(status_code=422, detail='Modified plans need at least one action')
+    if payload.decision != 'MODIFY' and payload.actions is not None:
+        raise HTTPException(status_code=422, detail='Actions are only accepted for a modified plan')
+    correlation = uuid.uuid4()
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("SELECT set_config('grp.actor_user_id',:actor,true)"),
+                               {'actor': str(principal['user_id'])})
+            result = connection.execute(text('''SELECT grp_api.review_staff_action_plan(
+                :actor,:ticket,:plan,:decision,:note,CAST(:actions AS jsonb),:correlation)'''), {
+                    'actor': principal['user_id'], 'ticket': ticket_id, 'plan': plan_id,
+                    'decision': payload.decision, 'note': payload.note,
+                    'actions': json.dumps([item.model_dump() for item in payload.actions])
+                        if payload.actions is not None else None,
+                    'correlation': correlation}).scalar_one()
+        return result
+    except Exception as exc:
+        sqlstate, _, _, _ = safe_database_diagnostics(exc)
+        logger.warning('grievance correlation_id=%s operation=staff_plan_review category=database sqlstate=%s',
+                       correlation, sqlstate)
+        status = 403 if sqlstate == '42501' else 409 if sqlstate == '40001' else 422 if sqlstate == '22023' else 503
+        raise HTTPException(status_code=status, detail='The action plan could not be updated') from None
+
+
+@app.post('/api/v1/staff/cases/{ticket_id}/comments', tags=['staff'])
+def staff_add_comment(ticket_id: int, payload: StaffCommentRequest, request: Request, response: Response):
+    check_identity_origin(request)
+    response.headers['Cache-Control'] = 'no-store'
+    principal = authenticated_staff_principal(request)
+    correlation = uuid.uuid4()
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("SELECT set_config('grp.actor_user_id',:actor,true)"),
+                               {'actor': str(principal['user_id'])})
+            connection.execute(text('SELECT grp_api.add_staff_comment(:actor,:ticket,:comment,:visibility,:correlation)'), {
+                'actor': principal['user_id'], 'ticket': ticket_id, 'comment': payload.comment_text,
+                'visibility': payload.visibility, 'correlation': correlation})
+        return {'status': 'recorded'}
+    except Exception as exc:
+        sqlstate, _, _, _ = safe_database_diagnostics(exc)
+        logger.warning('grievance correlation_id=%s operation=staff_comment category=database sqlstate=%s',
+                       correlation, sqlstate)
+        raise HTTPException(status_code=403 if sqlstate == '42501' else 503,
+                            detail='The update could not be recorded') from None
 
 
 @app.post('/api/v1/identity/me', tags=['identity'])
@@ -623,20 +931,131 @@ def identity_logout(request: Request, response: Response):
         identity_error(exc)
 
 
-@app.post('/api/v1/ai/intake/understanding', response_model=IntakeUnderstanding, tags=['ai'])
+def process_case_processing(actor: int, ticket_id: int) -> None:
+    """Process only a citizen-approved case after the registration transaction commits."""
+    if not (settings.openrouter_enabled and settings.openrouter_api_key
+            and settings.openrouter_grievance_content_approved
+            and settings.openrouter_grievance_approval_reference.strip()):
+        return
+    correlation = uuid.uuid4()
+    lease_id = uuid.uuid4()
+    ai_started = False
+    claimed = False
+    try:
+        with engine.begin() as connection:
+            job = connection.execute(text('SELECT * FROM grp_api.claim_case_processing_job(:actor,:ticket,:lease)'),
+                {'actor': actor, 'ticket': ticket_id, 'lease': lease_id}).mappings().first()
+            if not job:
+                return
+            claimed = True
+            allowed = connection.execute(text('SELECT grp_api.begin_ai_case_processing(:actor,:ticket,:correlation,:model)'), {
+                'actor': actor, 'ticket': ticket_id, 'correlation': correlation,
+                'model': settings.openrouter_planning_model}).scalar_one()
+            ai_started = bool(allowed)
+            if not allowed:
+                connection.execute(text('SELECT grp_api.release_case_processing_job(:actor,:ticket,:lease,:category)'), {
+                    'actor': actor, 'ticket': ticket_id, 'lease': lease_id, 'category': 'rate_limit'})
+                return
+        with engine.connect() as connection:
+            context = connection.execute(text('SELECT * FROM grp_api.case_route_context(:actor,:ticket)'),
+                {'actor': actor, 'ticket': ticket_id}).mappings().first()
+        if not context:
+            raise RuntimeError('case_context_unavailable')
+        allowed_providers = [item.strip() for item in settings.openrouter_allowed_providers.split(',') if item.strip()]
+        client = OpenRouterClient(settings.openrouter_api_key.get_secret_value(), settings.provider_timeout_seconds)
+        graph = build_case_processing_graph(client, settings.openrouter_planning_model, allowed_providers)
+        result = graph.invoke({'narrative': job['narrative'], 'title': job['title'],
+            'summary': job['summary'] or '', 'category_id': job['category_id'],
+            'location_area_id': job['incident_area_id'], 'language': job['language_code'],
+            'departments': context['departments'], 'officers': context['officers'],
+            'related_cases': context['related_cases']})['result']
+        with engine.begin() as connection:
+            completed = connection.execute(text('''SELECT * FROM grp_api.complete_case_processing(
+              :actor,:ticket,:lease,:correlation,:model,:prompt,:department,:officer,:priority,
+              :related,:actions,:citizen_message,:officer_message,:requires_review)'''), {
+                'actor': actor, 'ticket': ticket_id, 'lease': lease_id, 'correlation': correlation,
+                'model': settings.openrouter_planning_model, 'prompt': 'grp-case-processing-v1',
+                'department': result.lead_department_id, 'officer': result.officer_user_id,
+                'priority': result.priority, 'related': result.related_ticket_ids,
+                'actions': json.dumps([item.model_dump() for item in result.proposed_actions]),
+                'citizen_message': result.citizen_message, 'officer_message': result.officer_message,
+                'requires_review': result.requires_human_review}).mappings().one()
+            connection.execute(text("SELECT grp_api.finish_ai_intake(:correlation,'SUCCESS')"),
+                {'correlation': correlation})
+        logger.info('grievance correlation_id=%s operation=case_processing category=complete state=%s',
+                    correlation, completed['routing_state'])
+    except ProviderError as exc:
+        category = 'invalid_output' if exc.category in {'invalid_reference', 'invalid_output'} else 'provider_error'
+        logger.warning('grievance correlation_id=%s operation=case_processing category=%s provider_status=%s',
+            correlation, exc.category, exc.http_status if exc.http_status is not None else 'unavailable')
+        _release_case_processing(actor, ticket_id, lease_id, category, claimed, ai_started, correlation)
+    except Exception:
+        logger.warning('grievance correlation_id=%s operation=case_processing category=workflow_or_database_error', correlation)
+        _release_case_processing(actor, ticket_id, lease_id, 'database_error', claimed, ai_started, correlation)
+
+
+def _release_case_processing(actor: int, ticket_id: int, lease_id: uuid.UUID, category: str,
+                             claimed: bool, ai_started: bool, correlation: uuid.UUID) -> None:
+    try:
+        with engine.begin() as connection:
+            if claimed:
+                connection.execute(text('SELECT grp_api.release_case_processing_job(:actor,:ticket,:lease,:category)'), {
+                    'actor': actor, 'ticket': ticket_id, 'lease': lease_id, 'category': category})
+            if ai_started:
+                connection.execute(text("SELECT grp_api.finish_ai_intake(:correlation,'FAILED')"),
+                    {'correlation': correlation})
+    except Exception:
+        logger.warning('grievance correlation_id=%s operation=case_processing_release category=audit_or_database_error', correlation)
+
+
+def load_intake_candidates(actor: int, narrative: str, language: Literal['en','te']) -> dict:
+    with engine.connect() as connection:
+        return dict(connection.execute(text('SELECT * FROM grp_api.intake_reference_candidates(:actor,:narrative,:language)'),
+            {'actor': actor, 'narrative': narrative, 'language': language}).mappings().one())
+
+
+def store_intake_draft(actor: int, correlation: uuid.UUID, draft_id: uuid.UUID,
+                       model: str, language: Literal['en','te'], result: IntakeUnderstanding) -> None:
+    with engine.begin() as connection:
+        connection.execute(text('''SELECT grp_api.store_intake_ai_draft(
+          :actor,:draft,:correlation,:model,:prompt,:language,:category,:priority,:locations,:confidence)'''), {
+            'actor': actor, 'draft': draft_id, 'correlation': correlation, 'model': model,
+            'prompt': 'grp-intake-v2', 'language': language, 'category': result.issue_category_id,
+            'priority': result.priority_recommendation, 'locations': result.location_candidate_ids,
+            'confidence': None})
+
+
+def ai_location_matches(actor: int, country_id: int, query: str | None, language: Literal['en','te']) -> list[dict]:
+    if not query or len(query.strip()) < 2:
+        return []
+    with engine.connect() as connection:
+        rows = connection.execute(text('''SELECT * FROM grp_api.search_incident_locations(
+          :actor,:country,:query,:language)'''), {'actor': actor, 'country': country_id,
+            'query': query.strip(), 'language': language}).mappings().all()
+    return [dict(row) for row in rows]
+
+
+@app.post('/api/v1/ai/intake/understanding', response_model=AIIntakeResponse, tags=['ai'])
 def understand_intake(payload: AIIntakeRequest, request: Request, response: Response):
     response.headers['Cache-Control'] = 'no-store'
     check_identity_origin(request)
-    if not settings.openrouter_enabled or not settings.openrouter_api_key:
-        raise HTTPException(status_code=503, detail='AI assistance is unavailable')
     try:
         actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
     except IdentityFailure as exc:
         identity_error(exc)
+    if not payload.external_ai_consent:
+        raise HTTPException(status_code=428, detail='AI processing consent is required')
+    if not (settings.openrouter_enabled and settings.openrouter_api_key
+            and settings.openrouter_grievance_content_approved
+            and settings.openrouter_grievance_approval_reference.strip()):
+        correlation = uuid.uuid4()
+        logger.warning('ai correlation_id=%s operation=intake_understanding category=privacy_approval_pending', correlation)
+        raise HTTPException(status_code=503, detail='AI assistance is unavailable')
     correlation = uuid.uuid4()
     model = settings.openrouter_extraction_model
     allowed = [item.strip() for item in settings.openrouter_allowed_providers.split(',') if item.strip()]
     try:
+        references = load_intake_candidates(actor, payload.text, payload.language)
         with engine.begin() as connection:
             allowed_now = connection.execute(text('SELECT grp_api.begin_ai_intake(:actor,:correlation,:model)'),
                 {'actor': actor, 'correlation': correlation, 'model': model}).scalar_one()
@@ -650,7 +1069,22 @@ def understand_intake(payload: AIIntakeRequest, request: Request, response: Resp
     try:
         provider = OpenRouterClient(settings.openrouter_api_key.get_secret_value(), settings.provider_timeout_seconds)
         graph = build_understanding_graph(provider, model, allowed)
-        result = graph.invoke({'text': payload.text.strip()})['result']
+        graph_result = graph.invoke({'text': payload.text.strip(), 'language_hint': payload.language,
+            'categories': references['categories'], 'locations': references['locations'],
+            'clarification_history': [item.model_dump() for item in payload.clarification_history]})
+        result = graph_result['result']
+        draft_id = uuid.uuid4()
+        location_ids = result.location_candidate_ids
+        recognized_language = result.language if result.language in ('en','te') else payload.language
+        with engine.begin() as connection:
+            connection.execute(text('''SELECT grp_api.store_intake_ai_draft(
+              :actor,:draft,:correlation,:model,:prompt,:language,:category,:priority,:locations,:confidence)'''), {
+                'actor': actor, 'draft': draft_id, 'correlation': correlation, 'model': model,
+                'prompt': 'grp-intake-v2', 'language': recognized_language,
+                'category': result.issue_category_id, 'priority': result.priority_recommendation,
+                'locations': location_ids, 'confidence': None})
+            connection.execute(text("SELECT grp_api.finish_ai_intake(:correlation,'SUCCESS')"),
+                {'correlation': correlation})
     except ProviderError as exc:
         logger.warning('ai correlation_id=%s operation=intake_understanding category=%s provider_status=%s',
                        correlation, exc.category, exc.http_status if exc.http_status is not None else 'unavailable')
@@ -670,18 +1104,153 @@ def understand_intake(payload: AIIntakeRequest, request: Request, response: Resp
         except Exception:
             logger.warning('ai correlation_id=%s operation=finish category=audit_unavailable', correlation)
         raise HTTPException(status_code=503, detail='AI assistance is unavailable') from None
+    response_data = result.model_dump()
+    response_data['draft_id'] = draft_id
+    response_data['transcript'] = graph_result.get('transcript', payload.text)
+    response_data['location_matches'] = ai_location_matches(actor, references['country_id'],
+        result.location_query, recognized_language)
+    return response_data
+
+
+@app.post('/api/v1/ai/intake/voice', response_model=AIIntakeResponse, tags=['ai'])
+def understand_voice_intake(payload: AIVoiceIntakeRequest, request: Request, response: Response):
+    response.headers['Cache-Control'] = 'no-store'
+    check_identity_origin(request)
+    try:
+        actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
+    except IdentityFailure as exc:
+        identity_error(exc)
+    if not payload.external_ai_consent:
+        raise HTTPException(status_code=428, detail='AI processing consent is required')
+    if not (settings.openrouter_enabled and settings.openrouter_api_key
+            and settings.openrouter_grievance_content_approved
+            and settings.openrouter_grievance_approval_reference.strip()):
+        correlation = uuid.uuid4()
+        logger.warning('ai correlation_id=%s operation=voice_intake category=privacy_approval_pending', correlation)
+        raise HTTPException(status_code=503, detail='AI assistance is unavailable')
+    try:
+        audio = base64.b64decode(payload.audio_base64, validate=True)
+    except ValueError:
+        raise HTTPException(status_code=422, detail='Invalid audio recording') from None
+    if not audio or len(audio)>10_000_000:
+        raise HTTPException(status_code=413, detail='Audio recording is too large')
+    voice_correlation, text_correlation = uuid.uuid4(), uuid.uuid4()
+    voice_started = text_started = False
+    model = settings.openrouter_extraction_model
     try:
         with engine.begin() as connection:
+            voice_started = bool(connection.execute(text('''SELECT grp_api.begin_ai_auxiliary(
+              :actor,:correlation,:model,'VOICE_TRANSCRIPTION')'''), {
+                'actor': actor, 'correlation': voice_correlation, 'model': settings.openrouter_stt_model}).scalar_one())
+            if voice_started:
+                text_started = bool(connection.execute(text('SELECT grp_api.begin_ai_intake(:actor,:correlation,:model)'), {
+                    'actor': actor, 'correlation': text_correlation, 'model': model}).scalar_one())
+                if not text_started:
+                    connection.execute(text("SELECT grp_api.finish_ai_intake(:correlation,'FAILED')"),
+                        {'correlation': voice_correlation})
+        if not voice_started or not text_started:
+            raise HTTPException(status_code=429, detail='AI request limit reached')
+        client = OpenRouterClient(settings.openrouter_api_key.get_secret_value(), settings.provider_timeout_seconds)
+        allowed = [item.strip() for item in settings.openrouter_allowed_providers.split(',') if item.strip()]
+        def reference_loader(transcript: str, language: Literal['en','te']):
+            data = load_intake_candidates(actor, transcript, language)
+            return data['categories'], data['locations']
+        graph = build_voice_intake_graph(client, settings.openrouter_stt_model, model, allowed, reference_loader)
+        graph_result = graph.invoke({'audio': audio, 'audio_format': payload.audio_format,
+            'language_hint': payload.language})
+        result = graph_result['result']
+        recognized_language = result.language if result.language in ('en','te') else payload.language
+        references = load_intake_candidates(actor, graph_result['transcript'], recognized_language)
+        draft_id = uuid.uuid4()
+        with engine.begin() as connection:
+            connection.execute(text('''SELECT grp_api.store_intake_ai_draft(
+              :actor,:draft,:correlation,:model,:prompt,:language,:category,:priority,:locations,:confidence)'''), {
+                'actor': actor, 'draft': draft_id, 'correlation': text_correlation, 'model': model,
+                'prompt': 'grp-intake-v2', 'language': recognized_language, 'category': result.issue_category_id,
+                'priority': result.priority_recommendation, 'locations': result.location_candidate_ids,
+                'confidence': None})
             connection.execute(text("SELECT grp_api.finish_ai_intake(:correlation,'SUCCESS')"),
-                               {'correlation': correlation})
-    except Exception:
-        logger.warning('ai correlation_id=%s operation=finish category=audit_unavailable', correlation)
+                {'correlation': text_correlation})
+            connection.execute(text("SELECT grp_api.finish_ai_intake(:correlation,'SUCCESS')"),
+                {'correlation': voice_correlation})
+    except HTTPException:
+        raise
+    except ProviderError as exc:
+        logger.warning('ai correlation_id=%s operation=voice_intake category=%s provider_status=%s',
+            voice_correlation, exc.category, exc.http_status if exc.http_status is not None else 'unavailable')
+        _finish_ai_failures((voice_correlation, text_correlation), (voice_started, text_started))
         raise HTTPException(status_code=503, detail='AI assistance is unavailable') from None
-    return result
+    except Exception:
+        logger.warning('ai correlation_id=%s operation=voice_intake category=workflow_or_database_error', voice_correlation)
+        _finish_ai_failures((voice_correlation, text_correlation), (voice_started, text_started))
+        raise HTTPException(status_code=503, detail='AI assistance is unavailable') from None
+    response_data = result.model_dump()
+    response_data.update({'draft_id': draft_id, 'transcript': graph_result['transcript'],
+        'location_matches': ai_location_matches(actor,references['country_id'],result.location_query,recognized_language)})
+    return response_data
+
+
+def _finish_ai_failures(correlations: tuple[uuid.UUID, uuid.UUID], started: tuple[bool, bool]) -> None:
+    try:
+        with engine.begin() as connection:
+            for correlation, has_started in zip(correlations, started):
+                if has_started:
+                    connection.execute(text("SELECT grp_api.finish_ai_intake(:correlation,'FAILED')"),
+                        {'correlation': correlation})
+    except Exception:
+        logger.warning('ai correlation_id=%s operation=finish category=audit_unavailable', correlations[0])
+
+
+@app.post('/api/v1/ai/speech', tags=['ai'])
+def synthesize_speech(payload: AISpeechRequest, request: Request, response: Response):
+    response.headers['Cache-Control'] = 'no-store'
+    check_identity_origin(request)
+    try:
+        actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
+    except IdentityFailure as exc:
+        identity_error(exc)
+    if not payload.external_ai_consent:
+        raise HTTPException(status_code=428, detail='AI processing consent is required')
+    if not (settings.openrouter_enabled and settings.openrouter_api_key
+            and settings.openrouter_grievance_content_approved
+            and settings.openrouter_grievance_approval_reference.strip()):
+        correlation = uuid.uuid4()
+        logger.warning('ai correlation_id=%s operation=speech_synthesis category=privacy_approval_pending', correlation)
+        raise HTTPException(status_code=503, detail='AI speech is unavailable')
+    voice = settings.openrouter_tts_voice_te if payload.language=='te' else settings.openrouter_tts_voice_en
+    if not voice.strip():
+        raise HTTPException(status_code=503, detail='AI speech is unavailable')
+    correlation = uuid.uuid4()
+    started = False
+    try:
+        with engine.begin() as connection:
+            started = bool(connection.execute(text("SELECT grp_api.begin_ai_auxiliary(:actor,:correlation,:model,'SPEECH_SYNTHESIS')"), {
+                'actor': actor, 'correlation': correlation, 'model': settings.openrouter_tts_model}).scalar_one())
+        if not started:
+            raise HTTPException(status_code=429, detail='AI request limit reached')
+        client = OpenRouterClient(settings.openrouter_api_key.get_secret_value(), settings.provider_timeout_seconds)
+        allowed = [item.strip() for item in settings.openrouter_allowed_providers.split(',') if item.strip()]
+        graph = build_speech_graph(client, settings.openrouter_tts_model, voice, allowed)
+        audio = graph.invoke({'text': payload.text})['result'].audio
+        with engine.begin() as connection:
+            connection.execute(text("SELECT grp_api.finish_ai_intake(:correlation,'SUCCESS')"), {'correlation': correlation})
+        return Response(content=audio, media_type='audio/mpeg', headers={'Cache-Control':'no-store'})
+    except HTTPException:
+        raise
+    except ProviderError as exc:
+        logger.warning('ai correlation_id=%s operation=speech_synthesis category=%s provider_status=%s',
+            correlation, exc.category, exc.http_status if exc.http_status is not None else 'unavailable')
+        _finish_ai_failures((correlation, correlation), (started, False))
+        raise HTTPException(status_code=503, detail='AI speech is unavailable') from None
+    except Exception:
+        logger.warning('ai correlation_id=%s operation=speech_synthesis category=provider_or_audit_error', correlation)
+        _finish_ai_failures((correlation, correlation), (started, False))
+        raise HTTPException(status_code=503, detail='AI speech is unavailable') from None
 
 
 @app.post('/api/v1/grievances', tags=['grievances'])
-def submit_grievance(payload: GrievanceSubmitRequest, request: Request, response: Response):
+def submit_grievance(payload: GrievanceSubmitRequest, request: Request, response: Response,
+                     background_tasks: BackgroundTasks):
     check_identity_origin(request)
     response.headers['Cache-Control'] = 'no-store'
     try:
@@ -692,24 +1261,41 @@ def submit_grievance(payload: GrievanceSubmitRequest, request: Request, response
     digest = hashlib.sha256(json.dumps(normalized, sort_keys=True, ensure_ascii=False,
                                        separators=(',', ':')).encode('utf-8')).digest()
     correlation = uuid.uuid4()
+    location_source = payload.location_source or (
+        'CITIZEN_SELECTED' if payload.incident_area_id is not None else 'UNRESOLVED')
+    attachment_content = _decode_attachment(payload.attachment) if payload.attachment else None
     try:
         with engine.begin() as connection:
-            row = connection.execute(text('''SELECT * FROM grp_api.create_grievance(
-                :actor,:correlation,:key,:digest,:title,:description,:language,:area,:channel)'''), {
+            row = connection.execute(text('''SELECT * FROM grp_api.create_grievance_v2(
+                :actor,:correlation,:key,:digest,:draft,:title,:description,:language,:area,
+                :location_source,:input_mode,:channel,:summary,:ai_consent)'''), {
                 'actor': actor, 'correlation': correlation, 'key': payload.idempotency_key,
-                'digest': digest, 'title': payload.title.strip(), 'description': payload.description.strip(),
-                'language': payload.language, 'area': payload.incident_area_id,
+                'digest': digest, 'draft': payload.ai_draft_id,
+                'title': payload.title.strip() if payload.title else None,
+                'description': payload.description.strip(), 'language': payload.language,
+                'area': payload.incident_area_id, 'location_source': location_source,
+                'input_mode': payload.input_mode, 'summary': payload.confirmed_summary,
+                'ai_consent': payload.external_ai_consent,
                 'channel': payload.source_channel}).mappings().one()
+            if payload.attachment and attachment_content and row['created']:
+                connection.execute(text('''SELECT grp_api.add_citizen_attachment(
+                    :actor,:correlation,:ticket,:name,:content_type,:content,:digest)'''), {
+                    'actor': actor, 'correlation': correlation, 'ticket': row['ticket_id'],
+                    'name': payload.attachment.file_name, 'content_type': payload.attachment.content_type,
+                    'content': attachment_content[0], 'digest': attachment_content[1]})
+        if row['created'] and payload.external_ai_consent and payload.incident_area_id is not None:
+            background_tasks.add_task(process_case_processing, actor, row['ticket_id'])
         return {'ticket_id': row['ticket_id'], 'ticket_number': row['ticket_number'],
-                'created': row['created'], 'status': 'OPEN'}
+                'created': row['created'], 'status': 'OPEN', 'routing_state': row['routing_state'],
+                'attachment_stored': bool(payload.attachment)}
     except Exception as exc:
-        sqlstate = getattr(getattr(exc, 'orig', None), 'sqlstate', None)
+        sqlstate, column_name, table_name, constraint_name = safe_database_diagnostics(exc)
         if sqlstate == '22023':
             raise HTTPException(status_code=409, detail='Submission key conflicts with another request') from None
         if sqlstate in {'23514', '23503'}:
             raise HTTPException(status_code=422, detail='Choose a valid service location') from None
-        logger.warning('grievance correlation_id=%s operation=submit category=database sqlstate=%s',
-                       correlation, sqlstate if isinstance(sqlstate, str) and len(sqlstate) == 5 else 'unavailable')
+        logger.warning('grievance correlation_id=%s operation=submit category=database sqlstate=%s column=%s table=%s constraint=%s',
+                       correlation, sqlstate, column_name, table_name, constraint_name)
         raise HTTPException(status_code=503, detail='Unable to submit grievance') from None
 
 
@@ -720,13 +1306,108 @@ def list_citizen_grievances(request: Request, response: Response,
     try:
         actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
         with engine.connect() as connection:
-            rows = connection.execute(text('SELECT * FROM grp_api.list_citizen_grievances(:actor,:language)'),
+            rows = connection.execute(text('SELECT * FROM grp_api.list_citizen_grievances_v2(:actor,:language)'),
                                       {'actor': actor, 'language': language}).mappings().all()
         return [GrievanceRecord.model_validate(dict(row)) for row in rows]
     except IdentityFailure as exc:
         identity_error(exc)
     except Exception:
         raise HTTPException(status_code=503, detail='Unable to load grievances') from None
+
+
+@app.get('/api/v1/identity/messages', response_model=list[CitizenMessage], tags=['identity'])
+def list_citizen_messages(request: Request, response: Response):
+    response.headers['Cache-Control'] = 'no-store'
+    try:
+        actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
+        with engine.connect() as connection:
+            rows = connection.execute(text('SELECT * FROM grp_api.list_citizen_messages(:actor)'),
+                {'actor': actor}).mappings().all()
+        return [CitizenMessage.model_validate(dict(row)) for row in rows]
+    except IdentityFailure as exc:
+        identity_error(exc)
+    except Exception:
+        correlation = uuid.uuid4()
+        logger.warning('identity correlation_id=%s operation=citizen_messages category=database_unavailable', correlation)
+        raise HTTPException(status_code=503, detail='Messages are unavailable') from None
+
+
+@app.get('/api/v1/geography/search', response_model=list[LocationSearchResult], tags=['geography'])
+def search_incident_locations(request: Request, response: Response,
+                              query: str = Query(min_length=2, max_length=160),
+                              language: Literal['en','te'] = 'en'):
+    response.headers['Cache-Control'] = 'no-store'
+    try:
+        actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
+        with engine.connect() as connection:
+            rows = connection.execute(text('SELECT * FROM grp_api.search_my_incident_locations(:actor,:query,:language)'),
+                {'actor': actor, 'query': query.strip(), 'language': language}).mappings().all()
+        return [LocationSearchResult.model_validate(dict(row)) for row in rows]
+    except IdentityFailure as exc:
+        identity_error(exc)
+    except Exception:
+        correlation = uuid.uuid4()
+        logger.warning('grievance correlation_id=%s operation=location_search category=reference_lookup_error', correlation)
+        raise HTTPException(status_code=503, detail='Incident locations are unavailable') from None
+
+
+@app.post('/api/v1/grievances/{ticket_id}/location', tags=['grievances'])
+def confirm_grievance_location(ticket_id: int, payload: LocationConfirmationRequest,
+                               request: Request, response: Response, background_tasks: BackgroundTasks):
+    check_identity_origin(request)
+    response.headers['Cache-Control'] = 'no-store'
+    try:
+        actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
+    except IdentityFailure as exc:
+        identity_error(exc)
+    correlation = uuid.uuid4()
+    try:
+        with engine.begin() as connection:
+            connection.execute(text('SELECT grp_api.confirm_grievance_location(:actor,:ticket,:area,:correlation)'), {
+                'actor': actor, 'ticket': ticket_id, 'area': payload.area_id, 'correlation': correlation})
+        if settings.openrouter_enabled and settings.openrouter_grievance_content_approved \
+                and settings.openrouter_grievance_approval_reference.strip():
+            background_tasks.add_task(process_case_processing, actor, ticket_id)
+        return {'status': 'location_confirmed', 'routing_state': 'PENDING_ROUTING'}
+    except Exception as exc:
+        sqlstate = getattr(getattr(exc, 'orig', None), 'sqlstate', None)
+        logger.warning('grievance correlation_id=%s operation=location_confirmation category=database sqlstate=%s',
+            correlation, sqlstate if isinstance(sqlstate, str) and len(sqlstate)==5 else 'unavailable')
+        if sqlstate in {'42501','23514'}:
+            raise HTTPException(status_code=422, detail='Choose a valid location for this grievance') from None
+        if sqlstate == '22023':
+            raise HTTPException(status_code=409, detail='This grievance is not awaiting location confirmation') from None
+        raise HTTPException(status_code=503, detail='Unable to confirm the incident location') from None
+
+
+@app.post('/api/v1/grievances/{ticket_id}/attachments', tags=['grievances'])
+def add_grievance_attachment(ticket_id: int, payload: AttachmentRequest,
+                             request: Request, response: Response):
+    check_identity_origin(request)
+    response.headers['Cache-Control'] = 'no-store'
+    try:
+        actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
+    except IdentityFailure as exc:
+        identity_error(exc)
+    correlation = uuid.uuid4()
+    content, digest = _decode_attachment(payload)
+    try:
+        with engine.begin() as connection:
+            attachment_id = connection.execute(text('''SELECT grp_api.add_citizen_attachment(
+              :actor,:correlation,:ticket,:name,:content_type,:content,:digest)'''), {
+                'actor': actor, 'correlation': correlation, 'ticket': ticket_id,
+                'name': payload.file_name, 'content_type': payload.content_type,
+                'content': content, 'digest': digest}).scalar_one()
+        return {'status':'stored','attachment_id':attachment_id}
+    except Exception as exc:
+        sqlstate = getattr(getattr(exc, 'orig', None), 'sqlstate', None)
+        logger.warning('grievance correlation_id=%s operation=attachment_upload category=database sqlstate=%s',
+            correlation, sqlstate if isinstance(sqlstate, str) and len(sqlstate)==5 else 'unavailable')
+        if sqlstate in {'42501','23503'}:
+            raise HTTPException(status_code=404, detail='Grievance attachment is unavailable') from None
+        if sqlstate in {'22023','23514'}:
+            raise HTTPException(status_code=422, detail='Invalid grievance attachment') from None
+        raise HTTPException(status_code=503, detail='Unable to save this attachment') from None
 
 
 @app.get('/api/v1/geography/countries', response_model=list[CountryOption], tags=['geography'])
@@ -786,7 +1467,10 @@ def runtime_status():
         pass
     return RuntimeStatus(api="ready", database=database, liquibase=liquibase,
                          workflow="ready" if WORKFLOW is not None else "unavailable",
-                         provider="openrouter" if settings.openrouter_enabled else "deterministic-mock")
+                         provider="openrouter" if settings.openrouter_enabled else "deterministic-mock",
+                         content_ai=("ready" if settings.openrouter_enabled and settings.openrouter_grievance_content_approved
+                                     and settings.openrouter_grievance_approval_reference.strip()
+                                     else "approval_pending" if settings.openrouter_enabled else "unavailable"))
 
 
 def intake_preview(payload: IntakePreview):
