@@ -13,7 +13,7 @@ Status: first citizen text-intake slice implemented and locally verified; the ov
 - Persistent local `grp_dev`: `scripts/local-db.ps1 -Action migrate` verified a local backup and applied GRP-006 successfully; the local database now tracks all 17 changesets.
 - `npm run e2e -- --workers=1`: passed (7 tests), including citizen identity UI, seeded geography, AI suggestion and grievance submission/history. Serial execution avoids Metro bundling contention.
 - One owner-authorized synthetic OpenRouter/LangGraph call returned schema-valid output using account-default routing. No MSG91 call was made in this continuation.
-- `scripts/sync_context.py --check`: passed. `scripts/verify_docs.py` still reports missing historical `GRP_foundation_review/traceability.csv` source artifacts for UAT-01–25; no replacement source was fabricated.
+- `scripts/sync_context.py --check`: passed. UAT-01–25 retain unavailable historical source provenance through an explicit marker, and the verifier no longer depends on `GRP_foundation_review/traceability.csv`; no replacement source was fabricated.
 
 ## Outstanding evidence
 

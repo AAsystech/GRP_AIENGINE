@@ -16,7 +16,8 @@ import sync_context as sync  # noqa: E402
 
 class SyncContextTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.temp = tempfile.TemporaryDirectory()
+        (ROOT / ".tmp").mkdir(exist_ok=True)
+        self.temp = tempfile.TemporaryDirectory(dir=ROOT / ".tmp")
         self.addCleanup(self.temp.cleanup)
         self.workspace = Path(self.temp.name)
         self.assertNotEqual(self.workspace.parent.resolve(), ROOT.resolve())

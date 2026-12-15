@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -7,6 +8,7 @@ from fastapi.testclient import TestClient
 from fastapi import HTTPException
 
 import pytest
+from pydantic import SecretStr
 
 from grp_app.database import assert_local_database_url, make_engine, schema_ready
 from grp_app.main import AIIntakeRequest, GrievanceAttachmentUpload, _decode_attachment, app
@@ -265,7 +267,7 @@ def test_ai_content_requires_recorded_privacy_approval_before_provider_call(monk
     service.profile.return_value = {'user_id': 91}
     monkeypatch.setattr('grp_app.main.identity_service', lambda: service)
     monkeypatch.setattr('grp_app.main.settings.openrouter_enabled', True)
-    monkeypatch.setattr('grp_app.main.settings.openrouter_api_key', 'synthetic-test-key')
+    monkeypatch.setattr('grp_app.main.settings.openrouter_api_key', SecretStr('synthetic-test-key'))
     monkeypatch.setattr('grp_app.main.settings.openrouter_grievance_content_approved', False)
     monkeypatch.setattr('grp_app.main.OpenRouterClient', lambda *args, **kwargs: pytest.fail('provider must not be called'))
     with caplog.at_level('WARNING', logger='uvicorn.error'), TestClient(app) as client:
@@ -296,6 +298,77 @@ def test_runtime_status_shows_openrouter_privacy_gate_without_secret(monkeypatch
     assert response.json()['content_ai'] == 'approval_pending'
 
 
+def test_local_synthetic_approval_never_enables_citizen_data_processing(monkeypatch, caplog):
+    service = MagicMock()
+    service.profile.return_value = {'user_id': 91}
+    monkeypatch.setattr('grp_app.main.identity_service', lambda: service)
+    monkeypatch.setattr('grp_app.main.settings.openrouter_enabled', True)
+    monkeypatch.setattr('grp_app.main.settings.openrouter_api_key', 'synthetic-test-key')
+    monkeypatch.setattr('grp_app.main.settings.openrouter_grievance_content_approved', True)
+    monkeypatch.setattr('grp_app.main.settings.openrouter_grievance_approval_reference', 'LOCAL-SYNTHETIC-TEST')
+    monkeypatch.setattr('grp_app.main.OpenRouterClient', lambda *args, **kwargs: pytest.fail('provider must not receive citizen input'))
+    with caplog.at_level('WARNING', logger='uvicorn.error'), TestClient(app) as client:
+        response = client.post('/api/v1/ai/intake/understanding', json={
+            'text': 'Fictional citizen data must not be forwarded', 'language': 'en',
+            'external_ai_consent': True}, cookies={'grp_session': 'synthetic-session'})
+    assert response.status_code == 503
+    assert response.json() == {'detail': 'AI assistance is unavailable'}
+    assert 'category=synthetic_only' in caplog.text
+    assert 'Fictional citizen data' not in caplog.text
+
+
+def test_development_smoke_route_uses_fixed_fictional_input(monkeypatch, tmp_path):
+    from grp_app.ai.schemas import IntakeUnderstanding
+    calls = []
+
+    class FakeClient:
+        last_http_status = 200
+
+        def structured_chat(self, model, messages, output_type, providers):
+            calls.append(model)
+            assert providers == []
+            user_message = json.loads(messages[1]['content'])
+            assert user_message['citizen_narrative'].startswith('In the fictional village')
+            assert 'contact' not in user_message['citizen_narrative'].casefold()
+            return IntakeUnderstanding(language='en', subject='Synthetic water leak',
+                summary='A fictional pipe is leaking near a school.',
+                clarification_question=None, uncertainty=None)
+
+    monkeypatch.setattr('grp_app.main.settings.openrouter_enabled', True)
+    monkeypatch.setattr('grp_app.main.settings.openrouter_api_key', SecretStr('synthetic-test-key'))
+    monkeypatch.setattr('grp_app.main.settings.openrouter_grievance_content_approved', True)
+    monkeypatch.setattr('grp_app.main.settings.openrouter_grievance_approval_reference', 'LOCAL-SYNTHETIC-TEST')
+    monkeypatch.setattr('grp_app.main.ipaddress.ip_address', lambda host: type('LocalAddress', (), {'is_loopback': True})())
+    monkeypatch.setattr('grp_app.main.SMOKE_ATTEMPT_MARKER', tmp_path / 'synthetic-smoke.once')
+    monkeypatch.setattr('grp_app.main.OpenRouterClient', lambda *args, **kwargs: FakeClient())
+    with TestClient(app) as client:
+        response = client.post('/api/v1/dev/openrouter/synthetic-smoke')
+        duplicate = client.post('/api/v1/dev/openrouter/synthetic-smoke')
+    assert response.status_code == 200
+    assert response.json()['provider'] == 'openrouter'
+    assert response.json()['result']['subject'] == 'Synthetic water leak'
+    assert duplicate.status_code == 429
+    assert len(calls) == 1
+
+
+def test_runtime_status_marks_synthetic_only_ai_mode(monkeypatch):
+    connection = MagicMock()
+    connection.execute.side_effect = [MagicMock(), MagicMock(scalar_one=lambda: True)]
+    context = MagicMock()
+    context.__enter__.return_value = connection
+    engine = MagicMock()
+    engine.connect.return_value = context
+    monkeypatch.setattr('grp_app.main.engine', engine)
+    monkeypatch.setattr('grp_app.main.settings.openrouter_enabled', True)
+    monkeypatch.setattr('grp_app.main.settings.openrouter_api_key', 'synthetic-test-key')
+    monkeypatch.setattr('grp_app.main.settings.openrouter_grievance_content_approved', True)
+    monkeypatch.setattr('grp_app.main.settings.openrouter_grievance_approval_reference', 'LOCAL-SYNTHETIC-TEST')
+    with TestClient(app) as client:
+        response = client.get('/api/v1/runtime/status')
+    assert response.status_code == 200
+    assert response.json()['content_ai'] == 'synthetic_only'
+
+
 def test_malformed_provider_output_is_sanitized(monkeypatch):
     monkeypatch.setattr("grp_app.workflow.settings.mock_provider_mode", "malformed")
     with TestClient(app) as client:
@@ -311,6 +384,6 @@ def test_development_endpoint_is_not_registered_outside_development():
     script = (
         "from grp_app.main import app; "
         "paths = [route.path for route in app.routes]; "
-        "assert not any(path in paths for path in ['/api/v1/dev/workflow', '/api/v1/runtime/workflow', '/api/v1/intake/preview', '/api/v1/runtime/status'])"
+        "assert not any(path in paths for path in ['/api/v1/dev/workflow', '/api/v1/dev/openrouter/synthetic-smoke', '/api/v1/runtime/workflow', '/api/v1/intake/preview', '/api/v1/runtime/status'])"
     )
     subprocess.run([sys.executable, "-c", script], check=True, env=env)

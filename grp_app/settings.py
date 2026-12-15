@@ -40,6 +40,19 @@ class Settings(BaseSettings):
     identity_binding_hmac_key: SecretStr | None = None
     identity_session_hmac_key: SecretStr | None = None
 
+    @property
+    def openrouter_synthetic_only(self) -> bool:
+        """The LOCAL-SYNTHETIC-TEST reference is not citizen-data approval."""
+        return (self.openrouter_enabled and self.openrouter_grievance_content_approved
+                and self.openrouter_grievance_approval_reference.strip() == 'LOCAL-SYNTHETIC-TEST')
+
+    @property
+    def openrouter_external_grievance_allowed(self) -> bool:
+        return (self.openrouter_enabled and bool(self.openrouter_api_key)
+                and self.openrouter_grievance_content_approved
+                and bool(self.openrouter_grievance_approval_reference.strip())
+                and not self.openrouter_synthetic_only)
+
     @model_validator(mode='after')
     def validate_providers(self):
         if self.msg91_enabled and (not self.msg91_auth_key or not self.msg91_auth_key.get_secret_value().strip() or not self.msg91_widget_id.strip()):

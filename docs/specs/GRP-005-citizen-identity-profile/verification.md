@@ -14,7 +14,7 @@ Status: local citizen identity implementation is integrated; administrator/staff
 | Persistent local database | `GRP_DB/scripts/local-db.ps1 -Action migrate` verified a local backup and applied GRP-006 to local `grp_dev`; API runtime reports database ready and Liquibase tracking. | Hosted Neon was not accessed. |
 | UI | `npm run typecheck`; `npm run e2e -- --workers=1`: 7 passed; `npm run web:build` exported 8 routes. | Browser E2E uses synthetic OTP/provider responses. No Android/iOS device run. |
 | Real AI integration | One explicitly authorized synthetic OpenRouter/LangGraph request returned schema-valid output with account-default routing. | One request only; no citizen content; no retries. Does not approve processing real citizen data. |
-| Shared docs/contracts | OpenAPI and generated UI types updated; `scripts/sync_context.py --check` passed (25 mirrored files). | `scripts/verify_docs.py` still reports missing historical `GRP_foundation_review/traceability.csv` source artifacts for UAT-01–25; original source checksums cannot be verified. |
+| Shared docs/contracts | OpenAPI and generated UI types updated; `scripts/sync_context.py --check` passed (25 mirrored files). | UAT-01–25 now retain unavailable historical provenance as an explicit marker, so the verifier has no dependency on `GRP_foundation_review/traceability.csv`. Original source content/checksums remain unverified. |
 
 ## Acceptance still outstanding
 

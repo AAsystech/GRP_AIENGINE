@@ -4,7 +4,8 @@ import pytest
 
 from grp_app.identity_contracts import (RegistrationRequest, challenge_binding, new_session_token,
                                         normalize_email, normalize_mobile, session_digest, verify_binding)
-from grp_app.intake_ai import build_understanding_graph
+from grp_app.intake_ai import build_case_processing_graph, build_understanding_graph
+from grp_app.ai.schemas import CaseProcessingRecommendation
 from grp_app.providers import OpenRouterClient, ProviderError
 
 
@@ -47,12 +48,39 @@ def test_graph_calls_provider_and_rejects_schema_invalid_output():
         return {'choices': [{'message': {'content': json.dumps(response)}}]}
     graph = build_understanding_graph(OpenRouterClient('synthetic-key', transport=transport), 'candidate-model', ['approved-provider'])
     assert graph.invoke({'text': 'Synthetic issue'})['result'].subject == 'Example'
+    assert graph.invoke({'text': 'Synthetic issue'})['processing_status'] == 'READY_FOR_CITIZEN_REVIEW'
     assert calls[0]['provider']['only'] == ['approved-provider']
     graph.invoke({'text': 'Synthetic issue', 'clarification_history': [
         {'question': 'When did it start?', 'answer': 'Yesterday'}]})
-    user_context = json.loads(calls[1]['messages'][1]['content'])
+    # The second provider call is the no-history replay above; the third call
+    # is the one that carries this prior citizen clarification exchange.
+    user_context = json.loads(calls[2]['messages'][1]['content'])
     assert user_context['citizen_narrative'] == 'Synthetic issue'
     assert user_context['clarification_history'] == [{'question': 'When did it start?', 'answer': 'Yesterday'}]
+    response['clarification_question'] = 'Which public location is affected?'
+    clarification = graph.invoke({'text': 'Synthetic issue'})
+    assert clarification['processing_status'] == 'CLARIFICATION_REQUIRED'
+    assert clarification['result'].clarification_question == 'Which public location is affected?'
     response['language'] = 'unsupported'
     with pytest.raises(ProviderError, match='schema validation'):
         graph.invoke({'text': 'Synthetic issue'})
+
+
+def test_processing_graph_routes_uncertain_recommendations_to_human_review():
+    class FakeClient:
+        def structured_chat(self, model, messages, output_type, providers):
+            assert output_type is CaseProcessingRecommendation
+            assert providers == []
+            return CaseProcessingRecommendation(
+                lead_department_id=None, supporting_department_ids=[], officer_user_id=None,
+                priority=None, related_ticket_ids=[], proposed_actions=[],
+                citizen_message='The case needs review.', officer_message='Review the case.',
+                requires_human_review=True, uncertainty_codes=['NO_ELIGIBLE_OFFICER'],
+            )
+
+    graph = build_case_processing_graph(FakeClient(), 'synthetic-model', [])
+    result = graph.invoke({
+        'narrative': 'Fictional pipe leak.', 'departments': [], 'officers': [], 'related_cases': [],
+    })
+    assert result['processing_status'] == 'HUMAN_REVIEW_REQUIRED'
+    assert result['result'].officer_user_id is None

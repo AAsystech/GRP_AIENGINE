@@ -20,7 +20,7 @@ Status: separate role architecture and role-aware workspace implemented and loca
 - Backend regressions: targeted `pytest` suite passed (52 tests). UI typecheck passed; web export listed 10 routes including `/staff` and `/admin-bootstrap`. The synthetic bootstrap browser test passed.
 - Browser checks: 5 citizen/geography/grievance/staff tests passed against the static export, and all 4 development-only demo tests passed against Expo Metro. Together these cover 9 distinct browser tests across their supported runtime modes. All provider responses in browser tests are synthetic.
 - One owner-authorized synthetic OpenRouter request returned valid structured LangGraph output with account-default routing. No MSG91 call was made in this continuation.
-- `scripts/sync_context.py --check` passed for all 25 mirrored files. `scripts/verify_docs.py` remains blocked by unavailable historical source artifact `GRP_foundation_review/traceability.csv`, referenced by UAT-01–25; no replacement was fabricated.
+- `scripts/sync_context.py --check` passed for all 25 mirrored files. UAT-01–25 retain the unavailable historical source as an explicit marker; the verifier no longer depends on `GRP_foundation_review/traceability.csv`, and no replacement was fabricated.
 
 ## Outstanding
 

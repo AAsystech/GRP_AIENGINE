@@ -1477,6 +1477,26 @@
         }
       }
     },
+    "/api/v1/dev/openrouter/synthetic-smoke": {
+      "post": {
+        "tags": [
+          "development"
+        ],
+        "summary": "Openrouter Synthetic Smoke",
+        "description": "Exercise the configured provider using a fixed fictional narrative only.",
+        "operationId": "openrouter_synthetic_smoke_api_v1_dev_openrouter_synthetic_smoke_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/runtime/workflow": {
       "post": {
         "tags": [
@@ -2782,6 +2802,7 @@
             "type": "string",
             "enum": [
               "ready",
+              "synthetic_only",
               "approval_pending",
               "unavailable"
             ],

@@ -15,6 +15,8 @@ Original physical line counts were measured after decoding while preserving sour
 
 Historical source note: the earlier `_reference/schema.sql` remains documented above with its original checksum and facts. It is superseded for GRP-004 development and is not reconciled with the currently approved baseline. The approved source is verified in `GRP_DB/baseline/schema.sql`; only its local disposable PostgreSQL derivation is used for development. Do not infer government policy from database defaults or enums.
 
+Historical external UAT provenance: the pre-existing UAT source mappings cited `GRP_foundation_review/traceability.csv`, which is unavailable in this workspace and the three local repositories. No checksum or source-content verification is claimed. In `traceability.csv`, UAT-01 through UAT-25 retain that provenance as `UNAVAILABLE_HISTORICAL:GRP_foundation_review/traceability.csv`; the verifier recognizes this explicit marker without resolving an external path. The marker is permitted only for those UAT rows. No replacement source is claimed, and all other missing source/evidence artifacts remain errors.
+
 ## Evidence classification
 - **Draft source requirement:** stated in the BRD, not formally approved by BRD signatories.
 - **Owner-approved technical direction:** overall direction of ADR-001–012, approval dated 2026-11-29; validation/policy/security/cloud/provider work stays pending.

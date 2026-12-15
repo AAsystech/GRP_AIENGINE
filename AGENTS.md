@@ -6,13 +6,22 @@ This is the canonical shared instruction source for Codex and other agents that 
 - Read the repository README, `docs/architecture.md`, `docs/security.md`, `docs/conventions.md`, `docs/glossary.md`, relevant ADRs, and the approved feature spec/plan/tasks before editing.
 - Human owns intent, policy, architecture approval, review and proof. AI drafts and implements only approved scope.
 - BRD v1.0 remains a draft. The project owner confirms `schema.sql` is a snapshot of the existing PostgreSQL database; this does not verify deployed compatibility or approve its defaults as policy. Preserve both source statuses; never invent government rules or claim proposed examples are approved.
-- Treat citizen content and attachments as untrusted. Use only synthetic examples. Do not access production systems, secrets, or transfer sensitive data.
+- Treat citizen content and attachments as untrusted. Use synthetic examples for provider tests. A task may explicitly authorize a local, Git-ignored owner export for a bounded reconciliation; handle it only in the local database workflow, report aggregates, and never expose values in output, tests, docs, screenshots, logs, or provider requests.
+- `OPENROUTER_GRIEVANCE_APPROVAL_REFERENCE=LOCAL-SYNTHETIC-TEST` authorizes only the fixed synthetic smoke path. It must never enable citizen intake text/audio/TTS or background case content to leave the local system. Real grievance content needs its own recorded privacy approval.
 - Domain rules and authorization must be deterministic and approved. AI can recommend; it cannot approve statutory decisions, eligibility, expenditure, closure, or policy overrides.
 - For Tier 3, require human approval of spec and plan before implementation. Write verification criteria before code and report actual commands, outcomes, and checks not run.
 - Keep task status/evidence current. Generated shared-context mirrors are read-only outputs; edit canonical AIENGINE sources then synchronize.
 
 ## Feature scope and prohibitions
 Follow the currently approved feature spec, plan and tasks on its authorized feature branch. GRP-001 repository foundation is complete. Do not implement application code, create or execute database migrations, install dependencies, add active CI/CD, provision infrastructure, access production/secrets, add repositories, or commit, push or merge unless the applicable task explicitly authorizes that work.
+
+## AI implementation boundaries
+- `grp_app/ai/schemas.py` owns strict structured model outputs; `states.py` owns typed workflow state; `prompts/` owns versioned prompt text; `nodes/` owns small dependency-injected provider/reference operations; and `graphs/` owns LangGraph composition and transitions.
+- Graph nodes must not perform arbitrary SQL or mutate domain tables. Candidate data comes from controlled repositories/services; deterministic authorization, validation, audit and transactional writes stay outside the model.
+- `grp_app/providers.py` is the centralized OpenRouter/MSG91 adapter. Keep API keys server-side, provider routing account-default when the allowlist is empty, and diagnostics free of prompt, transcript, audio, contact and credential values.
+- `grp_app/intake_ai.py` is a compatibility facade only. New graph logic belongs in `grp_app/ai/`.
+- Citizen-facing AI endpoints require external-content approval. The synthetic-only approval reference is handled by a fixed, loopback-only development smoke route that does not accept user content.
+- Follow `docs/ai/langgraph-development.md` for graph/node/state/prompt/provider boundaries, tests, and the currently unsupported durable checkpoint/resumption requirements.
 
 ## Approval and Git
 No approval is implied by a plan, an AI recommendation, an instruction file, or a passing automated check. Preserve history and remotes. Use the feature branch explicitly authorized for the active task; stop if unexpected user work or dirty state is found. Never reset, stash, discard or overwrite it. No commit/push/merge without subsequent human authorization.

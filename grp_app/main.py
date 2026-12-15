@@ -14,6 +14,7 @@ import json
 import logging
 import re
 from datetime import datetime
+from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
@@ -33,6 +34,7 @@ import uuid
 
 engine = make_engine()
 logger = logging.getLogger('uvicorn.error')
+SMOKE_ATTEMPT_MARKER = Path(__file__).resolve().parents[1] / '.tmp' / 'openrouter-synthetic-smoke.once'
 
 
 def safe_database_diagnostics(exc: Exception) -> tuple[str, str, str, str]:
@@ -120,7 +122,7 @@ class RuntimeStatus(BaseModel):
     liquibase: Literal["tracking", "unavailable"]
     workflow: Literal["ready", "unavailable"]
     provider: Literal["deterministic-mock", "openrouter"]
-    content_ai: Literal["ready", "approval_pending", "unavailable"]
+    content_ai: Literal["ready", "synthetic_only", "approval_pending", "unavailable"]
 
 
 class CountryOption(BaseModel):
@@ -933,9 +935,7 @@ def identity_logout(request: Request, response: Response):
 
 def process_case_processing(actor: int, ticket_id: int) -> None:
     """Process only a citizen-approved case after the registration transaction commits."""
-    if not (settings.openrouter_enabled and settings.openrouter_api_key
-            and settings.openrouter_grievance_content_approved
-            and settings.openrouter_grievance_approval_reference.strip()):
+    if not settings.openrouter_external_grievance_allowed:
         return
     correlation = uuid.uuid4()
     lease_id = uuid.uuid4()
@@ -964,7 +964,8 @@ def process_case_processing(actor: int, ticket_id: int) -> None:
         allowed_providers = [item.strip() for item in settings.openrouter_allowed_providers.split(',') if item.strip()]
         client = OpenRouterClient(settings.openrouter_api_key.get_secret_value(), settings.provider_timeout_seconds)
         graph = build_case_processing_graph(client, settings.openrouter_planning_model, allowed_providers)
-        result = graph.invoke({'narrative': job['narrative'], 'title': job['title'],
+        result = graph.invoke({'correlation_id': str(correlation), 'ticket_id': ticket_id,
+            'narrative': job['narrative'], 'title': job['title'],
             'summary': job['summary'] or '', 'category_id': job['category_id'],
             'location_area_id': job['incident_area_id'], 'language': job['language_code'],
             'departments': context['departments'], 'officers': context['officers'],
@@ -1045,11 +1046,10 @@ def understand_intake(payload: AIIntakeRequest, request: Request, response: Resp
         identity_error(exc)
     if not payload.external_ai_consent:
         raise HTTPException(status_code=428, detail='AI processing consent is required')
-    if not (settings.openrouter_enabled and settings.openrouter_api_key
-            and settings.openrouter_grievance_content_approved
-            and settings.openrouter_grievance_approval_reference.strip()):
+    if not settings.openrouter_external_grievance_allowed:
         correlation = uuid.uuid4()
-        logger.warning('ai correlation_id=%s operation=intake_understanding category=privacy_approval_pending', correlation)
+        category = 'synthetic_only' if settings.openrouter_synthetic_only else 'privacy_approval_pending'
+        logger.warning('ai correlation_id=%s operation=intake_understanding category=%s', correlation, category)
         raise HTTPException(status_code=503, detail='AI assistance is unavailable')
     correlation = uuid.uuid4()
     model = settings.openrouter_extraction_model
@@ -1069,7 +1069,8 @@ def understand_intake(payload: AIIntakeRequest, request: Request, response: Resp
     try:
         provider = OpenRouterClient(settings.openrouter_api_key.get_secret_value(), settings.provider_timeout_seconds)
         graph = build_understanding_graph(provider, model, allowed)
-        graph_result = graph.invoke({'text': payload.text.strip(), 'language_hint': payload.language,
+        graph_result = graph.invoke({'correlation_id': str(correlation), 'intake_id': str(correlation),
+            'processing_status': 'STARTED', 'text': payload.text.strip(), 'language_hint': payload.language,
             'categories': references['categories'], 'locations': references['locations'],
             'clarification_history': [item.model_dump() for item in payload.clarification_history]})
         result = graph_result['result']
@@ -1122,11 +1123,10 @@ def understand_voice_intake(payload: AIVoiceIntakeRequest, request: Request, res
         identity_error(exc)
     if not payload.external_ai_consent:
         raise HTTPException(status_code=428, detail='AI processing consent is required')
-    if not (settings.openrouter_enabled and settings.openrouter_api_key
-            and settings.openrouter_grievance_content_approved
-            and settings.openrouter_grievance_approval_reference.strip()):
+    if not settings.openrouter_external_grievance_allowed:
         correlation = uuid.uuid4()
-        logger.warning('ai correlation_id=%s operation=voice_intake category=privacy_approval_pending', correlation)
+        category = 'synthetic_only' if settings.openrouter_synthetic_only else 'privacy_approval_pending'
+        logger.warning('ai correlation_id=%s operation=voice_intake category=%s', correlation, category)
         raise HTTPException(status_code=503, detail='AI assistance is unavailable')
     try:
         audio = base64.b64decode(payload.audio_base64, validate=True)
@@ -1156,7 +1156,8 @@ def understand_voice_intake(payload: AIVoiceIntakeRequest, request: Request, res
             data = load_intake_candidates(actor, transcript, language)
             return data['categories'], data['locations']
         graph = build_voice_intake_graph(client, settings.openrouter_stt_model, model, allowed, reference_loader)
-        graph_result = graph.invoke({'audio': audio, 'audio_format': payload.audio_format,
+        graph_result = graph.invoke({'correlation_id': str(voice_correlation), 'intake_id': str(text_correlation),
+            'processing_status': 'STARTED', 'audio': audio, 'audio_format': payload.audio_format,
             'language_hint': payload.language})
         result = graph_result['result']
         recognized_language = result.language if result.language in ('en','te') else payload.language
@@ -1211,11 +1212,10 @@ def synthesize_speech(payload: AISpeechRequest, request: Request, response: Resp
         identity_error(exc)
     if not payload.external_ai_consent:
         raise HTTPException(status_code=428, detail='AI processing consent is required')
-    if not (settings.openrouter_enabled and settings.openrouter_api_key
-            and settings.openrouter_grievance_content_approved
-            and settings.openrouter_grievance_approval_reference.strip()):
+    if not settings.openrouter_external_grievance_allowed:
         correlation = uuid.uuid4()
-        logger.warning('ai correlation_id=%s operation=speech_synthesis category=privacy_approval_pending', correlation)
+        category = 'synthetic_only' if settings.openrouter_synthetic_only else 'privacy_approval_pending'
+        logger.warning('ai correlation_id=%s operation=speech_synthesis category=%s', correlation, category)
         raise HTTPException(status_code=503, detail='AI speech is unavailable')
     voice = settings.openrouter_tts_voice_te if payload.language=='te' else settings.openrouter_tts_voice_en
     if not voice.strip():
@@ -1231,7 +1231,7 @@ def synthesize_speech(payload: AISpeechRequest, request: Request, response: Resp
         client = OpenRouterClient(settings.openrouter_api_key.get_secret_value(), settings.provider_timeout_seconds)
         allowed = [item.strip() for item in settings.openrouter_allowed_providers.split(',') if item.strip()]
         graph = build_speech_graph(client, settings.openrouter_tts_model, voice, allowed)
-        audio = graph.invoke({'text': payload.text})['result'].audio
+        audio = graph.invoke({'correlation_id': str(correlation), 'text': payload.text})['result'].audio
         with engine.begin() as connection:
             connection.execute(text("SELECT grp_api.finish_ai_intake(:correlation,'SUCCESS')"), {'correlation': correlation})
         return Response(content=audio, media_type='audio/mpeg', headers={'Cache-Control':'no-store'})
@@ -1365,8 +1365,7 @@ def confirm_grievance_location(ticket_id: int, payload: LocationConfirmationRequ
         with engine.begin() as connection:
             connection.execute(text('SELECT grp_api.confirm_grievance_location(:actor,:ticket,:area,:correlation)'), {
                 'actor': actor, 'ticket': ticket_id, 'area': payload.area_id, 'correlation': correlation})
-        if settings.openrouter_enabled and settings.openrouter_grievance_content_approved \
-                and settings.openrouter_grievance_approval_reference.strip():
+        if settings.openrouter_external_grievance_allowed:
             background_tasks.add_task(process_case_processing, actor, ticket_id)
         return {'status': 'location_confirmed', 'routing_state': 'PENDING_ROUTING'}
     except Exception as exc:
@@ -1468,8 +1467,8 @@ def runtime_status():
     return RuntimeStatus(api="ready", database=database, liquibase=liquibase,
                          workflow="ready" if WORKFLOW is not None else "unavailable",
                          provider="openrouter" if settings.openrouter_enabled else "deterministic-mock",
-                         content_ai=("ready" if settings.openrouter_enabled and settings.openrouter_grievance_content_approved
-                                     and settings.openrouter_grievance_approval_reference.strip()
+                         content_ai=("synthetic_only" if settings.openrouter_synthetic_only
+                                     else "ready" if settings.openrouter_external_grievance_allowed
                                      else "approval_pending" if settings.openrouter_enabled else "unavailable"))
 
 
@@ -1485,6 +1484,58 @@ if settings.app_env == "development":
                       response_model=RuntimeStatus, tags=["runtime"])
     app.add_api_route("/api/v1/intake/preview", intake_preview, methods=["POST"],
                       response_model=WorkflowResult, tags=["workflow"])
+
+    @app.post("/api/v1/dev/openrouter/synthetic-smoke", tags=["development"])
+    def openrouter_synthetic_smoke(request: Request, response: Response):
+        """Exercise the configured provider using a fixed fictional narrative only."""
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            caller = ipaddress.ip_address(request.client.host if request.client else "")
+        except ValueError:
+            raise HTTPException(status_code=404, detail="Not found") from None
+        if not caller.is_loopback:
+            raise HTTPException(status_code=404, detail="Not found")
+        if not (settings.openrouter_enabled and settings.openrouter_api_key
+                and settings.openrouter_synthetic_only):
+            raise HTTPException(status_code=503, detail="Synthetic AI verification is unavailable")
+        correlation = uuid.uuid4()
+        try:
+            SMOKE_ATTEMPT_MARKER.parent.mkdir(exist_ok=True)
+            with SMOKE_ATTEMPT_MARKER.open('x', encoding='ascii') as marker:
+                marker.write(str(correlation))
+        except FileExistsError:
+            raise HTTPException(status_code=429, detail="Synthetic AI verification was already attempted") from None
+        except OSError:
+            logger.warning("ai correlation_id=%s operation=synthetic_smoke category=attempt_guard_unavailable", correlation)
+            raise HTTPException(status_code=503, detail="Synthetic AI verification is unavailable") from None
+        try:
+            client = OpenRouterClient(settings.openrouter_api_key.get_secret_value(),
+                                      settings.provider_timeout_seconds)
+            graph = build_understanding_graph(client, settings.openrouter_extraction_model, [])
+            result = graph.invoke({
+                "text": "In the fictional village of Nalluru, a public drinking-water pipe leaks beside the school gate. The leak has continued for two days and nearby households receive less water.",
+                "language_hint": "en",
+                "categories": [],
+                "locations": [],
+                "correlation_id": str(correlation),
+                "processing_status": "STARTED",
+            })["result"]
+            logger.info("ai correlation_id=%s operation=synthetic_smoke category=success provider_status=%s",
+                        correlation, client.last_http_status if client.last_http_status is not None else "accepted")
+            return {"provider": "openrouter", "correlation_id": str(correlation),
+                    "model": settings.openrouter_extraction_model, "result": result.model_dump()}
+        except ProviderError as exc:
+            logger.warning("ai correlation_id=%s operation=synthetic_smoke category=%s provider_status=%s",
+                           correlation, exc.category,
+                           exc.http_status if exc.http_status is not None else "unavailable")
+            raise HTTPException(status_code=503, detail="Synthetic AI verification failed") from None
+        except Exception as exc:
+            error_type = type(exc).__name__
+            if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,63}", error_type):
+                error_type = "unavailable"
+            logger.warning("ai correlation_id=%s operation=synthetic_smoke category=workflow_error error_type=%s",
+                           correlation, error_type)
+            raise HTTPException(status_code=503, detail="Synthetic AI verification failed") from None
 
     @app.post("/api/v1/runtime/workflow", response_model=WorkflowResult, tags=["runtime"])
     def runtime_workflow(payload: IntakePreview):

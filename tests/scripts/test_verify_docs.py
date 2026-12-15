@@ -123,6 +123,60 @@ class VerifyDocsTests(unittest.TestCase):
         self.assertTrue(any("missing artifact" in issue for issue in
                             verify.validate_trace_coverage(workspace, trace, spec, tasks)))
 
+    def test_only_classified_legacy_uat_marker_is_retained_as_unverified(self) -> None:
+        trace = self.path.with_name("trace.csv")
+        row = {"source_id": "UAT-01", "engineering_requirement_refs": "REQ-001-01",
+               "implementation_acceptance_criteria": "AC-I01", "implementation_task": "T-01",
+               "source_artifact": verify.UNAVAILABLE_HISTORICAL_SOURCE,
+               "evidence_artifact": "docs/evidence.md", "evidence_status": "Proposed/not run"}
+        write_csv(trace, list(row), [row])
+        workspace = self.path.parent
+        (workspace / "docs").mkdir(exist_ok=True)
+        (workspace / "docs/evidence.md").write_text("synthetic evidence marker")
+        spec = workspace / "spec.md"
+        spec.write_text("\n".join(f"- **AC-I{i:02d}**: defined" for i in range(1, 11)))
+        tasks = workspace / "tasks.md"
+        tasks.write_text("\n".join(f"| T-{i:02d} | task" for i in range(1, 16)))
+        issues = verify.validate_trace_coverage(workspace, trace, spec, tasks)
+        self.assertFalse(any(verify.UNAVAILABLE_HISTORICAL_SOURCE in issue and "missing artifact" in issue
+                             for issue in issues))
+
+    def test_original_external_path_is_not_treated_as_available(self) -> None:
+        trace = self.path.with_name("trace.csv")
+        row = {"source_id": "BO-01", "engineering_requirement_refs": "REQ-001-01",
+               "implementation_acceptance_criteria": "AC-I01", "implementation_task": "T-01",
+               "source_artifact": "GRP_foundation_review/traceability.csv",
+               "evidence_artifact": "docs/evidence.md", "evidence_status": "verified"}
+        write_csv(trace, list(row), [row])
+        workspace = self.path.parent
+        (workspace / "docs").mkdir(exist_ok=True)
+        (workspace / "docs/evidence.md").write_text("synthetic evidence marker")
+        spec = workspace / "spec.md"
+        spec.write_text("\n".join(f"- **AC-I{i:02d}**: defined" for i in range(1, 11)))
+        tasks = workspace / "tasks.md"
+        tasks.write_text("\n".join(f"| T-{i:02d} | task" for i in range(1, 16)))
+        issues = verify.validate_trace_coverage(workspace, trace, spec, tasks)
+        self.assertTrue(any("missing artifact" in issue and "GRP_foundation_review/traceability.csv" in issue
+                            for issue in issues))
+
+    def test_historical_unavailable_marker_is_rejected_for_non_uat_rows(self) -> None:
+        trace = self.path.with_name("trace.csv")
+        row = {"source_id": "BO-01", "engineering_requirement_refs": "REQ-001-01",
+               "implementation_acceptance_criteria": "AC-I01", "implementation_task": "T-01",
+               "source_artifact": verify.UNAVAILABLE_HISTORICAL_SOURCE,
+               "evidence_artifact": "docs/evidence.md", "evidence_status": "verified"}
+        write_csv(trace, list(row), [row])
+        workspace = self.path.parent
+        (workspace / "docs").mkdir(exist_ok=True)
+        (workspace / "docs/evidence.md").write_text("synthetic evidence marker")
+        spec = workspace / "spec.md"
+        spec.write_text("\n".join(f"- **AC-I{i:02d}**: defined" for i in range(1, 11)))
+        tasks = workspace / "tasks.md"
+        tasks.write_text("\n".join(f"| T-{i:02d} | task" for i in range(1, 16)))
+        issues = verify.validate_trace_coverage(workspace, trace, spec, tasks)
+        self.assertTrue(any("missing artifact" in issue and verify.UNAVAILABLE_HISTORICAL_SOURCE in issue
+                            for issue in issues))
+
     def test_mandatory_template_missing_or_empty_fails(self) -> None:
         repo = Path(self.temp.name) / "GRP_AIENGINE"
         (repo / "docs/templates").mkdir(parents=True)
