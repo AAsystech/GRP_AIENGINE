@@ -433,12 +433,17 @@ class CitizenIdentity:
         stage = 'account_lookup'
         try:
             with self.engine.begin() as connection:
-                user = connection.execute(text('''SELECT u.user_id FROM grp.users u JOIN grp.user_contacts c ON c.user_id=u.user_id
+                user = connection.execute(text('''SELECT u.user_id,u.user_type FROM grp.users u JOIN grp.user_contacts c ON c.user_id=u.user_id
                     WHERE c.normalized_value=:contact AND c.retired_at IS NULL AND c.verified_at IS NOT NULL
                       AND u.account_state='ACTIVE' AND u.is_active IS TRUE
                       AND ((u.user_type='1' AND NOT EXISTS (SELECT 1 FROM grp.staff_profiles s WHERE s.user_id=u.user_id))
                         OR (u.user_type='2' AND EXISTS (SELECT 1 FROM grp.staff_profiles s WHERE s.user_id=u.user_id
                           AND s.employment_status='ACTIVE')
+                          AND EXISTS (SELECT 1 FROM grp.user_contacts m WHERE m.user_id=u.user_id AND m.channel='SMS'
+                            AND m.verified_at IS NOT NULL AND m.retired_at IS NULL)
+                          AND EXISTS (SELECT 1 FROM grp.user_contacts e WHERE e.user_id=u.user_id AND e.channel='EMAIL'
+                            AND e.verified_at IS NOT NULL AND e.retired_at IS NULL))
+                        OR (u.user_type='3'
                           AND EXISTS (SELECT 1 FROM grp.user_contacts m WHERE m.user_id=u.user_id AND m.channel='SMS'
                             AND m.verified_at IS NOT NULL AND m.retired_at IS NULL)
                           AND EXISTS (SELECT 1 FROM grp.user_contacts e WHERE e.user_id=u.user_id AND e.channel='EMAIL'
@@ -448,6 +453,13 @@ class CitizenIdentity:
                     _diagnostic(correlation, 'login_commit', 'account_unavailable')
                     raise IdentityFailure('invalid')
                 self._context(connection, correlation, user.user_id)
+                if user.user_type == '3':
+                    admin_access = connection.execute(text('''SELECT EXISTS (
+                        SELECT 1 FROM grp_api.current_application_access()
+                        WHERE role_code='ADMINISTRATOR' AND permission_code='ADMIN_DASHBOARD')''')).scalar_one()
+                    if not admin_access:
+                        _diagnostic(correlation, 'login_commit', 'account_unavailable')
+                        raise IdentityFailure('invalid')
                 stage = 'session_create'
                 connection.execute(text('''INSERT INTO grp.auth_sessions(session_id,user_id,token_digest,expires_at)
                     VALUES (:id,:user,:digest,now()+interval '8 hours')'''),
@@ -470,7 +482,7 @@ class CitizenIdentity:
         """Return the minimal active session identity for citizen or verified staff."""
         try:
             digest = session_digest(token, self.session_key)
-            with self.engine.connect() as connection:
+            with self.engine.begin() as connection:
                 row = connection.execute(text('''SELECT u.user_id,u.user_type,u.preferred_language
                     FROM grp.auth_sessions s JOIN grp.users u ON u.user_id=s.user_id
                     WHERE s.token_digest=:digest AND s.revoked_at IS NULL AND s.expires_at>now()
@@ -481,9 +493,21 @@ class CitizenIdentity:
                           AND EXISTS (SELECT 1 FROM grp.user_contacts m WHERE m.user_id=u.user_id AND m.channel='SMS'
                             AND m.verified_at IS NOT NULL AND m.retired_at IS NULL)
                           AND EXISTS (SELECT 1 FROM grp.user_contacts e WHERE e.user_id=u.user_id AND e.channel='EMAIL'
+                            AND e.verified_at IS NOT NULL AND e.retired_at IS NULL))
+                        OR (u.user_type='3'
+                          AND EXISTS (SELECT 1 FROM grp.user_contacts m WHERE m.user_id=u.user_id AND m.channel='SMS'
+                            AND m.verified_at IS NOT NULL AND m.retired_at IS NULL)
+                          AND EXISTS (SELECT 1 FROM grp.user_contacts e WHERE e.user_id=u.user_id AND e.channel='EMAIL'
                             AND e.verified_at IS NOT NULL AND e.retired_at IS NULL)))'''), {'digest': digest}).mappings().first()
                 if row is None:
                     raise IdentityFailure('unauthorized')
+                if row['user_type'] == '3':
+                    self._context(connection, uuid.uuid4(), row['user_id'])
+                    admin_access = connection.execute(text('''SELECT EXISTS (
+                        SELECT 1 FROM grp_api.current_application_access()
+                        WHERE role_code='ADMINISTRATOR' AND permission_code='ADMIN_DASHBOARD')''')).scalar_one()
+                    if not admin_access:
+                        raise IdentityFailure('unauthorized')
                 return dict(row)
         except (ValueError, SQLAlchemyError):
             raise IdentityFailure('unauthorized') from None

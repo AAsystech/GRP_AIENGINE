@@ -426,8 +426,31 @@ def authenticated_principal(request: Request) -> dict[str, Any]:
 
 def authenticated_staff_principal(request: Request) -> dict[str, Any]:
     principal = authenticated_principal(request)
-    if principal['user_type'] != '2':
+    try:
+        roles = set(read_application_access(principal['user_id'])['roles'])
+    except Exception:
+        correlation = uuid.uuid4()
+        logger.warning('identity correlation_id=%s operation=workspace_authorization category=database_unavailable', correlation)
+        raise HTTPException(status_code=503, detail='Unable to complete the request') from None
+    if not (principal['user_type'] == '2' and roles.intersection({'OFFICER','SUPERVISOR','ADMINISTRATOR'}) or
+            principal['user_type'] == '3' and 'ADMINISTRATOR' in roles):
         raise HTTPException(status_code=403, detail='Access is not permitted')
+    return principal
+
+
+def authenticated_citizen_principal(request: Request) -> dict[str, Any]:
+    principal = authenticated_principal(request)
+    if principal['user_type'] != '1':
+        raise HTTPException(status_code=403, detail='Access is not permitted')
+    try:
+        if 'CITIZEN' not in read_application_access(principal['user_id'])['roles']:
+            raise HTTPException(status_code=403, detail='Access is not permitted')
+    except HTTPException:
+        raise
+    except Exception:
+        correlation = uuid.uuid4()
+        logger.warning('identity correlation_id=%s operation=citizen_authorization category=database_unavailable', correlation)
+        raise HTTPException(status_code=503, detail='Unable to complete the request') from None
     return principal
 
 
@@ -468,14 +491,12 @@ def login_verify(payload: LoginVerifyRequest, request: Request, response: Respon
     try:
         token = service.login(payload.challenge_id, payload.contact, payload.otp)
         principal = service.principal(token)
-        landing = 'citizen'
-        if principal['user_type'] == '2':
-            roles = set(read_application_access(principal['user_id'])['roles'])
-            landing = next((route for role, route in (('ADMINISTRATOR','administrator'),
-                ('SUPERVISOR','supervisor'),('OFFICER','officer')) if role in roles), '')
-            if not landing:
-                service.logout(token)
-                raise IdentityFailure('unauthorized')
+        roles = set(read_application_access(principal['user_id'])['roles'])
+        landing = next((route for role, route in (('ADMINISTRATOR','administrator'),
+            ('SUPERVISOR','supervisor'),('OFFICER','officer'),('CITIZEN','citizen')) if role in roles), '')
+        if not landing:
+            service.logout(token)
+            raise IdentityFailure('unauthorized')
         response.set_cookie('grp_session', token, max_age=8 * 3600, httponly=True,
                             secure=settings.app_env != 'development', samesite='strict', path='/')
         response.headers['Cache-Control'] = 'no-store'
@@ -586,9 +607,6 @@ def authorized_application_permission(request: Request, permission_code: str) ->
     except IdentityFailure as exc:
         audit_bootstrap_denial(correlation)
         identity_error(exc)
-    if principal['user_type'] != '2':
-        audit_bootstrap_denial(correlation)
-        raise HTTPException(status_code=403, detail='Access is not permitted')
     try:
         access = read_application_access(principal['user_id'])
     except Exception:
@@ -1041,7 +1059,7 @@ def understand_intake(payload: AIIntakeRequest, request: Request, response: Resp
     response.headers['Cache-Control'] = 'no-store'
     check_identity_origin(request)
     try:
-        actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
+        actor = authenticated_citizen_principal(request)['user_id']
     except IdentityFailure as exc:
         identity_error(exc)
     if not payload.external_ai_consent:
@@ -1118,7 +1136,7 @@ def understand_voice_intake(payload: AIVoiceIntakeRequest, request: Request, res
     response.headers['Cache-Control'] = 'no-store'
     check_identity_origin(request)
     try:
-        actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
+        actor = authenticated_citizen_principal(request)['user_id']
     except IdentityFailure as exc:
         identity_error(exc)
     if not payload.external_ai_consent:
@@ -1207,7 +1225,7 @@ def synthesize_speech(payload: AISpeechRequest, request: Request, response: Resp
     response.headers['Cache-Control'] = 'no-store'
     check_identity_origin(request)
     try:
-        actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
+        actor = authenticated_citizen_principal(request)['user_id']
     except IdentityFailure as exc:
         identity_error(exc)
     if not payload.external_ai_consent:
@@ -1254,7 +1272,7 @@ def submit_grievance(payload: GrievanceSubmitRequest, request: Request, response
     check_identity_origin(request)
     response.headers['Cache-Control'] = 'no-store'
     try:
-        actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
+        actor = authenticated_citizen_principal(request)['user_id']
     except IdentityFailure as exc:
         identity_error(exc)
     normalized = payload.model_dump(mode='json')
@@ -1304,13 +1322,15 @@ def list_citizen_grievances(request: Request, response: Response,
                             language: Literal['en', 'te'] = 'en'):
     response.headers['Cache-Control'] = 'no-store'
     try:
-        actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
+        actor = authenticated_citizen_principal(request)['user_id']
         with engine.connect() as connection:
             rows = connection.execute(text('SELECT * FROM grp_api.list_citizen_grievances_v2(:actor,:language)'),
                                       {'actor': actor, 'language': language}).mappings().all()
         return [GrievanceRecord.model_validate(dict(row)) for row in rows]
     except IdentityFailure as exc:
         identity_error(exc)
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(status_code=503, detail='Unable to load grievances') from None
 
@@ -1319,13 +1339,15 @@ def list_citizen_grievances(request: Request, response: Response,
 def list_citizen_messages(request: Request, response: Response):
     response.headers['Cache-Control'] = 'no-store'
     try:
-        actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
+        actor = authenticated_citizen_principal(request)['user_id']
         with engine.connect() as connection:
             rows = connection.execute(text('SELECT * FROM grp_api.list_citizen_messages(:actor)'),
                 {'actor': actor}).mappings().all()
         return [CitizenMessage.model_validate(dict(row)) for row in rows]
     except IdentityFailure as exc:
         identity_error(exc)
+    except HTTPException:
+        raise
     except Exception:
         correlation = uuid.uuid4()
         logger.warning('identity correlation_id=%s operation=citizen_messages category=database_unavailable', correlation)
@@ -1338,13 +1360,15 @@ def search_incident_locations(request: Request, response: Response,
                               language: Literal['en','te'] = 'en'):
     response.headers['Cache-Control'] = 'no-store'
     try:
-        actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
+        actor = authenticated_citizen_principal(request)['user_id']
         with engine.connect() as connection:
             rows = connection.execute(text('SELECT * FROM grp_api.search_my_incident_locations(:actor,:query,:language)'),
                 {'actor': actor, 'query': query.strip(), 'language': language}).mappings().all()
         return [LocationSearchResult.model_validate(dict(row)) for row in rows]
     except IdentityFailure as exc:
         identity_error(exc)
+    except HTTPException:
+        raise
     except Exception:
         correlation = uuid.uuid4()
         logger.warning('grievance correlation_id=%s operation=location_search category=reference_lookup_error', correlation)
@@ -1357,7 +1381,7 @@ def confirm_grievance_location(ticket_id: int, payload: LocationConfirmationRequ
     check_identity_origin(request)
     response.headers['Cache-Control'] = 'no-store'
     try:
-        actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
+        actor = authenticated_citizen_principal(request)['user_id']
     except IdentityFailure as exc:
         identity_error(exc)
     correlation = uuid.uuid4()
@@ -1385,7 +1409,7 @@ def add_grievance_attachment(ticket_id: int, payload: AttachmentRequest,
     check_identity_origin(request)
     response.headers['Cache-Control'] = 'no-store'
     try:
-        actor = identity_service().profile(request.cookies.get('grp_session', ''))['user_id']
+        actor = authenticated_citizen_principal(request)['user_id']
     except IdentityFailure as exc:
         identity_error(exc)
     correlation = uuid.uuid4()

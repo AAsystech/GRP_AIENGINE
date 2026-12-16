@@ -124,14 +124,14 @@ def test_grievance_validation_never_echoes_private_submission_text():
 def test_ai_understanding_requires_an_authenticated_session(monkeypatch):
     service = MagicMock()
     from grp_app.citizen_identity import IdentityFailure
-    service.profile.side_effect = IdentityFailure('unauthorized')
+    service.principal.side_effect = IdentityFailure('unauthorized')
     monkeypatch.setattr('grp_app.main.identity_service', lambda: service)
     with TestClient(app) as client:
         response = client.post('/api/v1/ai/intake/understanding', json={
             'text': 'Private synthetic complaint text', 'language': 'en'})
     assert response.status_code == 401
     assert 'Private synthetic' not in response.text
-    service.profile.assert_called_once()
+    service.principal.assert_called_once()
 
 
 def test_liveness_remains_independent_of_database_readiness(monkeypatch):
@@ -264,8 +264,10 @@ def test_ai_content_requires_recorded_privacy_approval_before_provider_call(monk
     from grp_app.citizen_identity import IdentityFailure
 
     service = MagicMock()
-    service.profile.return_value = {'user_id': 91}
+    service.principal.return_value = {'user_id': 91, 'user_type': '1'}
     monkeypatch.setattr('grp_app.main.identity_service', lambda: service)
+    monkeypatch.setattr('grp_app.main.read_application_access',
+                        lambda actor: {'roles': ['CITIZEN'], 'permissions': []})
     monkeypatch.setattr('grp_app.main.settings.openrouter_enabled', True)
     monkeypatch.setattr('grp_app.main.settings.openrouter_api_key', SecretStr('synthetic-test-key'))
     monkeypatch.setattr('grp_app.main.settings.openrouter_grievance_content_approved', False)
@@ -300,8 +302,10 @@ def test_runtime_status_shows_openrouter_privacy_gate_without_secret(monkeypatch
 
 def test_local_synthetic_approval_never_enables_citizen_data_processing(monkeypatch, caplog):
     service = MagicMock()
-    service.profile.return_value = {'user_id': 91}
+    service.principal.return_value = {'user_id': 91, 'user_type': '1'}
     monkeypatch.setattr('grp_app.main.identity_service', lambda: service)
+    monkeypatch.setattr('grp_app.main.read_application_access',
+                        lambda actor: {'roles': ['CITIZEN'], 'permissions': []})
     monkeypatch.setattr('grp_app.main.settings.openrouter_enabled', True)
     monkeypatch.setattr('grp_app.main.settings.openrouter_api_key', 'synthetic-test-key')
     monkeypatch.setattr('grp_app.main.settings.openrouter_grievance_content_approved', True)

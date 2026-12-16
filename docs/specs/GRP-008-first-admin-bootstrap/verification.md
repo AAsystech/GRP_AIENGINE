@@ -1,22 +1,19 @@
-# GRP-008 verification
+﻿# GRP-008 verification
 
-Status: implemented and locally verified. The persistent local `grp_dev` database has GRP-008 applied.
+Status: implemented and verified against fresh, populated-upgrade, and persistent local databases.
 
-Implemented in this revision:
+Implemented behavior:
 
-- Liquibase function `grp_api.bootstrap_first_application_admin` with fresh-session and verified-contact checks, transaction lock, atomic promotion, role grant and audit-triggered writes.
-- Development-only FastAPI endpoint constrained to loopback peer and configured local browser origin, requiring a current citizen session.
-- Localized React Native bootstrap route connected to the API and redirected to the role-authorized staff workspace.
-- Synthetic integration assertions for rejection cases, role/permission result, dashboard and audit evidence.
+- Liquibase function `grp_api.bootstrap_first_application_admin` requires a recent session and independently verified SMS and email contacts, serializes first-admin creation, classifies the account as `system_user`, grants only the Administrator application role, and records transactional audit events.
+- Bootstrap does not create a government staff profile or employee designation. System-user type and internal system-role records do not grant application dashboard access without an explicit active application role and permission.
+- The development-only FastAPI route is restricted to loopback and the configured local browser origin and requires a current citizen session. The localized UI route uses the API and navigates through role-authorized access.
 
 Verification evidence:
 
-- Fresh disposable database: all 19 changesets applied; Liquibase validation passed; repeat update had zero changes; approved reference counts and geography API checks passed.
-- Synthetic PostgreSQL identity flow passed citizen registration, separate login, profile edit, email verification, first administrator promotion, role/permission resolution, dashboard access, rejection of duplicate promotion, and audit checks for denied requests and role/profile changes. It also retained the existing officer OTP login and work queue checks.
-- Populated-upgrade test passed: all 16 later changesets applied over the 3-change baseline; legacy values remained unchanged, no contact or address was inferred, and concurrent challenge claim had exactly one winner. No user role was implicitly seeded.
-- Existing local `grp_dev`: `scripts/local-db.ps1 -Action migrate` verified a local backup and applied only GRP-008. `scripts/local-db.ps1 -Action verify` passed Liquibase validation.
-- Local API reported `ready` for API/database, `tracking` for Liquibase and `openrouter` provider configuration.
-- Backend targeted regressions: 52 passed. UI TypeScript check passed; static export listed 10 routes including `/admin-bootstrap`. Synthetic Playwright bootstrap route test passed (1 test).
-- Shared context check passed for all 25 mirrored files. No MSG91 or OpenRouter calls were made as part of GRP-008 verification.
+- Fresh disposable PostgreSQL initialization applied and validated all 31 Liquibase changesets. The seed was applied twice, a repeat Liquibase update had zero work, and dependent geography/API checks passed. Synthetic identity, first-admin, staff authorization, grievance, audit, concurrency, rate-limit and session-expiry checks passed.
+- Populated-upgrade test passed from the GRP-004 baseline. Legacy user and grievance values remained intact; no contact verification or application access was inferred; concurrent challenge claims had one winner.
+- The complete backend regression suite passed: 95 passed, 4 warnings. Regression checks confirmed authorized administrator access and 403 responses from citizen-only grievance, message and geography endpoints.
+- The guarded persistent local reset completed after a verified backup was created. It applied all 31 changesets, validated Liquibase, applied the seed twice, and repeated the update with no pending changes. The required `scripts/local-db.ps1 -Action migrate` command also succeeded. Final database state has 352 seed users, 126 staff profiles, four application roles, zero imported application grants, and one seed ledger entry; migration `CREATE` and `TEMP` privileges were revoked after initialization.
+- The retained verified pre-reset backup is `GRP_DB/.tmp/backups/grp-dev-cb749b4ba2774be39b393cd9e7b7f6d5.dump`. No hosted Neon database or live MSG91/OpenRouter provider was accessed.
 
-Not implemented by this feature: administrator-created citizen accounts, department/jurisdiction administration, and full grievance lifecycle actions. GRP-009 separately implemented officer/supervisor provisioning and staff contact enrollment; GRP-010 now implements administrator-created citizen accounts. The existing citizen's account was not promoted; bootstrap is available for a locally signed-in account whose contacts meet the verification requirements.
+The integrated test identities and jurisdictions are synthetic. This verification does not establish live provider delivery, frontend acceptance on physical devices, official employee jurisdiction assignments, or production deployment readiness. Administrator creation of staff/citizen accounts and grievance workflows are covered by their own feature specifications and tests.
