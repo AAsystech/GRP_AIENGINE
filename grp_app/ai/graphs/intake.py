@@ -13,9 +13,10 @@ from grp_app.ai.states import IntakeState
 from grp_app.providers import OpenRouterClient
 
 
-def build_understanding_graph(client: OpenRouterClient, model: str, allowed_providers: list[str]):
+def build_understanding_graph(client: OpenRouterClient, model: str, allowed_providers: list[str],
+                              system_prompt: str | None = None):
     graph = StateGraph(IntakeState)
-    graph.add_node("understand", make_understanding_node(client, model, allowed_providers))
+    graph.add_node("understand", make_understanding_node(client, model, allowed_providers, system_prompt))
     graph.add_node("clarification", mark_clarification_required)
     graph.add_node("ready", mark_ready_for_review)
     graph.add_edge(START, "understand")

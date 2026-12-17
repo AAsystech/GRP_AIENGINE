@@ -1,70 +1,93 @@
-# LangGraph development guide
+# LangGraph and agent development guide
 
-This guide describes the active implementation and the boundaries future AI work must preserve. The graph can recommend and structure information; FastAPI/domain services own authorization, policy checks, persistence and side effects.
+FastAPI and deterministic application services own authorization, consent, policy checks, audit, database writes and side effects. LangGraph agents produce bounded recommendations; they do not grant access or make government decisions.
 
-## Current package
+## Active grievance architecture
 
 ```text
-grp_app/ai/
-  schemas.py                 strict Pydantic model outputs
-  states.py                  TypedDict state for intake, processing and speech
-  prompts/
-    intake.py                versioned intake instructions
-    processing.py            versioned routing/planning instructions
-  nodes/
-    intake.py                understanding, transcription and reference loading
-    routing.py               case-processing recommendation and review state
-    speech.py                speech synthesis
-  graphs/
-    intake.py                text and voice intake composition
-    processing.py            recommendation and human-review composition
-    speech.py                speech composition
+Citizen UI --one submit--> FastAPI --> PostgreSQL grievance + outbox
+                                           |
+                                  lease-based worker
+                                           |
+                                LangGraph Supervisor
+                    +----------------------+--------------------+
+                    |                      |                    |
+            grievance_intake            geography       routing_assignment
+                                                               |
+                                                    resolution_planning
+                                                               |
+                                         deterministic assignment transaction
 ```
 
-`grp_app/providers.py` centralizes OpenRouter and MSG91 transport. `grp_app/intake_ai.py` only re-exports the supported intake builder for compatibility. The API and existing SQL-backed helper functions remain in `grp_app/main.py`; extracting them into repositories/services is open work. There is no standalone AI `tools/`, `repositories/`, or `services/` package today, so do not add empty placeholder packages.
+The owner-directed design is recorded in ADR-013. A submission returns its durable reference before asynchronous processing. A lack of external-AI consent or an applicable privacy approval must still preserve the grievance and leave a truthful internal pending/review state. Never send ordinary grievance content to a provider based only on the local synthetic-smoke setting.
 
-## Responsibilities
+## Agent package convention
 
-- **Graph module:** creates `StateGraph`, registers node functions, edges and conditional transitions, then compiles. It does not contain prompts, SQL or business writes.
-- **Node factory:** receives provider clients and reference loaders as dependencies, accepts typed state and returns explicit state updates. It does not choose authorization or mutate domain tables.
-- **State:** carries only fields needed within the workflow, with explicit language, correlation/intake identifiers, bounded clarification history, reference candidates and result status. Do not put credentials, session tokens or unbounded attachments in graph state.
-- **Schema:** strictly validates provider output. Treat every identifier and claim from a model as untrusted until a deterministic service confirms it against authorized reference data.
-- **Prompt:** contains versioned task instructions, treats citizen text as untrusted data, asks for structured output, and cannot grant permissions or override policy.
-- **Provider:** owns authentication, routing options, timeout/error classification and safe diagnostics. Do not create an independent OpenRouter client in a node.
-- **API/business service:** authenticates the caller, retrieves only permitted candidate data, enforces approved rules, persists audit/state transactionally, and returns a safe response.
+```text
+grp_app/agents/
+  contracts.py                 typed global and specialist inputs/outputs
+  registry.py                  explicit trusted agent implementations
+  registry_core.py             cards, schema and capability validation
+  workflow.py                  bounded Supervisor orchestration
+  supervisor/{agent.py,agent_card.json,SKILL.md,prompts/system.md}
+  grievance_intake/{agent.py,agent_card.json,SKILL.md,prompts/system.md}
+  geography/{agent.py,agent_card.json,SKILL.md,prompts/system.md}
+  routing_assignment/{agent.py,agent_card.json,SKILL.md,prompts/system.md}
+  resolution_planning/{agent.py,agent_card.json,SKILL.md,prompts/system.md}
+grp_app/tools/registry.py       shared capability-limited tool registry
+grp_app/tools/grievance.py      bounded grievance workflow tools
+grp_app/workers/grievance_worker.py  durable PostgreSQL outbox worker
+```
 
-## Adding a workflow or node
+The AI Supervisor is an orchestration agent and is distinct from the human Supervisor application role. It selects/coordinates registered specialists through typed inputs and structured outputs. It cannot emit executable Python names, perform arbitrary SQL, choose a non-registered tool, or bypass a required deterministic check. Registry initialization rejects invalid/duplicate cards, unsupported capabilities, schemas and unregistered tools. The shared tool registry gives each agent only its allowlisted capabilities. A model-selected identifier is accepted only if it matches a bounded candidate set and is revalidated for current authorization and eligibility before persistence.
 
-1. Define the strict Pydantic output in `schemas.py`; validate required fields, bounds and enumerated states.
-2. Extend the relevant `TypedDict` in `states.py` with the minimum state needed. Avoid copying profile/contact data or complete organization trees into the graph.
-3. Add a versioned prompt in `prompts/`. Keep user content clearly delimited as data, not instructions.
-4. Implement a dependency-injected node factory under the matching `nodes/` module. Return a mapping of updated state fields. Keep transport in the provider adapter and reference retrieval in an authorized service callback.
-5. Compose nodes in the relevant `graphs/` module using `StateGraph`, explicit start/end edges, and a conditional edge when the output state requires clarification, review or continuation.
-6. Call the graph from a thin API route only after authentication and privacy checks. Revalidate every suggested reference ID and perform writes through a deterministic transaction with audit/idempotency.
-7. Add isolated tests for the node (valid output, invalid output and provider failure), conditional edge tests, and a graph invocation test using a synthetic injected client. Add API/database tests for authorization and transaction behavior separately.
+Global state carries only the workflow/correlation identifiers, required/completed specialists, bounded execution counts and sanitized results. Specialist-local state is typed and limited to that agent's request and relevant candidate data. Do not put credentials, session tokens, whole contact records, raw audio or unbounded grievance history into state. Model/provider clients are injected through the common provider adapter; do not construct a new provider client inside an agent.
 
-The active intake graph uses an understanding node followed by a conditional transition to `clarification` or `ready`. Voice intake composes transcription, authorized reference loading, transcript interpretation and the same outcome transition. Processing routes uncertain recommendations to human review. These outputs are recommendations and do not automatically establish official responsibility or eligibility.
+## Agent responsibilities
 
-## Controlled reference data
+- **Supervisor (`supervisor`):** bounded delegation plan and result coordination. It does not make authorization or assignment decisions.
+- **Grievance Intake (`grievance_intake`):** understand the original text or authorized transcription and return structured subject, summary, category and location wording. No citizen-facing clarification is permitted in the primary flow.
+- **Geography (`geography`):** compare location wording with a bounded PostgreSQL geography candidate list and report a candidate/provenance recommendation. Deterministic code verifies the actual relationship; fallback uses the registered address or remains unresolved.
+- **Routing & Assignment (`routing_assignment`):** recommend a department/designation/eligible candidate from approved references. The transaction independently verifies jurisdiction, role, status, workload and active membership.
+- **Resolution Planning (`resolution_planning`):** propose bounded activities and evidence requirements for human review. A plan cannot approve itself or change official case status.
 
-The existing intake API supplies a reference-loader callback that returns bounded database candidates. Do not pass arbitrary SQL, unrestricted query tools, the entire organization hierarchy, personal contact data, or unverified legacy relationships to a model. The callback/repository must scope results to the authenticated use case. The model may select only candidate identifiers; deterministic code must reject any identifier outside that candidate set and recheck authorization and current eligibility at commit time.
+Future extension points are Monitoring, Escalation, Communication, Resolution Verification, Analytics and Administration agents. Do not create empty packages. Add one only when an approved working capability is in scope.
 
-The API currently owns several SQL helper functions in `main.py`; migration to dedicated repository/service modules is still open. Keep graph nodes independent of that location so the extraction does not change their contract.
+## Shared tools and database boundary
 
-## Checkpointing and resumption
+Register a tool once in `grp_app/tools/registry.py`, including its input/output schema, supported capabilities, execution limits and permission checks. Tests must prove a caller cannot resolve or invoke an unregistered tool or use a capability outside its agent allowlist. Tools expose small authorized operations, not an arbitrary query executor. Do not duplicate a tool in each agent package.
 
-Current graph builders compile without a checkpointer. Clarification history is bounded request context; it is not a durable LangGraph checkpoint. Durable interruption/resumption is therefore **not implemented**.
+PostgreSQL/Liquibase is the schema owner. Graph nodes cannot issue domain SQL or mutate domain tables. The API/outbox and deterministic service functions own transactions, security-definer access, audit context, idempotency and record creation. Add database changes only as a new Liquibase changeset in `GRP_DB/changelog/` plus the master changelog; never rewrite an applied changeset. Include fresh, populated-upgrade, repeat, least-privilege, audit rollback and concurrency checks where applicable.
 
-Before enabling durable checkpoints, record the approved privacy/retention policy and use an approved database-owned storage design. Bind each checkpoint thread to a server-derived authenticated actor and workflow identifier; never trust a client-supplied thread ID. Reauthorize every resume, limit stored data, define expiry and deletion, redact diagnostics, and make resumed side effects idempotent. Test cross-user isolation, expiry, interrupted/resumed execution, duplicate resume, provider failure and audit rollback. Do not add a checkpointer to ordinary citizen content while the current synthetic-only external-content gate is in force.
+## Durable execution and recovery
 
-## Configuration and tests
+`grp_app/workers/grievance_worker.py` claims the `CASE_PROCESSING` outbox job with a database lease, processes one bounded case, and completes or releases the lease for retry/recovery. The API persists the grievance/outbox before returning; in-process background work is not the sole delivery mechanism. Start the independent worker from AIENGINE with `./start-worker.ps1`; worker status is exposed at `/health/workers`. Do not launch multiple ad-hoc workers outside the supported lease lifecycle. Processing and assignment must be idempotent; retries cannot create duplicate cases, active assignments, assessments or messages.
 
-Keep provider/model/timeout configuration in the existing settings and provider adapter. A blank OpenRouter provider allowlist uses account-default routing. `LOCAL-SYNTHETIC-TEST` permits only the fixed-fictional loopback smoke route; it does not approve external processing of citizen text, recordings or case data.
+There is no LangGraph durable checkpointer for grievance content. Durability is provided by the PostgreSQL grievance and outbox records and bounded worker retry state. Do not add raw complaint checkpoints until approved privacy/retention policy, server-bound actor identity, expiry/deletion, cross-user isolation and idempotent resume behavior have been designed and tested.
 
-Focused graph contracts are in `tests/test_identity_ai_contracts.py`. Run them with:
+## Legacy graph package
+
+`grp_app/ai/` retains the earlier typed intake, speech and recommendation graphs for compatibility and bounded non-primary endpoints. `grp_app/intake_ai.py` is a compatibility facade. The old understanding/clarification UI is not part of the one-submit citizen route. Its graph conventions remain: `schemas.py` validates model output, `states.py` defines typed local state, `prompts/` contains versioned instructions, `nodes/` uses injected providers/references, and `graphs/` composes bounded transitions. Do not create a second implementation of the same primary grievance workflow.
+
+## Adding an agent, tool or subgraph
+
+1. Obtain an approved scope and add the requirement, ADR/spec/task and measurable acceptance checks.
+2. Define strict Pydantic input/output contracts with size, enum and candidate-ID bounds.
+3. Add one trusted implementation and machine-readable card, then add its skill and runtime prompt. Keep model input clearly delimited as untrusted data.
+4. Register it explicitly; validate cards/capabilities/tool names during app startup. Do not import arbitrary Python modules from model/card text.
+5. If it needs an internal multi-step process, compose a bounded LangGraph subgraph using typed state and explicit transitions. Set model/tool/delegation/time/size/retry limits.
+6. Add isolated synthetic tests for valid/invalid output, permissions, provider failure and bounded execution; add database tests separately for authorization/audit/transaction behavior.
+7. Update `docs/architecture.md`, relevant ADR/spec/tasks/verification, `AGENTS.md`, OpenAPI/frontend types and shared mirrors as applicable.
+8. Verify the citizen UI against `GRP_UI/docs/prototype/index.html` with the existing Playwright comparison scripts; do not alter the prototype to conceal a difference.
+
+## Tests and privacy
+
+Use injected synthetic providers for ordinary development and database acceptance tests. The fixed `LOCAL-SYNTHETIC-TEST` smoke route is a separate, loopback-only operation; one authorized synthetic OpenRouter request has already been consumed and must not be repeated without renewed approval. A real provider request needs explicit authorization for its specific bounded fictional content. Never place prompts, narratives, transcripts, audio, contacts, OTPs, credentials or access tokens in logs, screenshots or committed artifacts. Diagnostics may use correlation IDs, allowlisted categories, provider status and SQLSTATE only.
+
+Focused tests:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests\test_identity_ai_contracts.py -q -p no:cacheprovider
+.\.venv\Scripts\python.exe -m pytest tests\agents tests\test_identity_ai_contracts.py tests\test_api.py tests\test_providers.py -q -p no:cacheprovider
 ```
 
-Use injected synthetic clients for routine tests. A real provider request needs explicit owner authorization for its bounded test content and must not be repeated merely to reproduce a successful recorded smoke check. Tests and diagnostics must not print prompts, transcripts, audio, citizen data, credentials, OTPs or tokens.
+For database workflow verification, use `GRP_DB/scripts/test-fresh-liquibase.ps1` and `GRP_DB/scripts/test-supervisor-routing-upgrade.ps1` against disposable local databases. For independent development, run PostgreSQL/Liquibase in Docker, FastAPI with `./start-api.ps1`, the worker with `./start-worker.ps1`, and Expo with `npm run web` in `GRP_UI`. Do not stop a process unless this task started it and verified its PID.

@@ -15,7 +15,8 @@ def validate_input(value: str) -> str:
     return value.strip()
 
 
-def make_understanding_node(client: OpenRouterClient, model: str, allowed_providers: list[str]):
+def make_understanding_node(client: OpenRouterClient, model: str, allowed_providers: list[str],
+                           system_prompt: str | None = None):
     def understand(state: IntakeState) -> IntakeState:
         narrative = validate_input(state.get("text", ""))
         categories = state.get("categories", [])
@@ -27,7 +28,7 @@ def make_understanding_node(client: OpenRouterClient, model: str, allowed_provid
             "prompt_version": state.get("prompt_version", PROMPT_VERSION),
         }
         result = client.structured_chat(model, [
-            {"role": "system", "content": SYSTEM},
+            {"role": "system", "content": system_prompt or SYSTEM},
             {"role": "user", "content": json.dumps({
                 "citizen_narrative": narrative,
                 "clarification_history": state.get("clarification_history", []),

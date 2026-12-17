@@ -2,6 +2,8 @@
 
 **Status:** Owner-authorized implementation on the three existing feature branches, 2026-12-14. Government policy, security/privacy review, provider-data processing approval, mobile-device validation and UAT remain pending where recorded in the decision register. **Tier 3.**
 
+**Supersession notice (2026-12-15):** GRP-012 supersedes citizen-flow requirements in this historical specification that ask for AI clarification, pre-submit understanding, manual location confirmation or other multi-step pre-submit interactions. Keep this record as evidence of the earlier owner direction and implementation checkpoint; use GRP-012 for current work.
+
 ## Authority and scope
 
 This specification translates the project owner's 2026-12-14 implementation request into an integrated deliverable across GRP_UI, GRP_AIENGINE and GRP_DB. The request authorizes implementation and non-destructive local PostgreSQL changes. It does not authorize hosted Neon changes, commits, pushes, merges, deployments, chargeable provider testing, or sending real citizen content to an external provider before privacy approval.

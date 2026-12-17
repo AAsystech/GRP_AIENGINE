@@ -10,7 +10,8 @@ from grp_app.providers import OpenRouterClient, ProviderError
 from typing import Literal
 
 
-def make_case_recommendation_node(client: OpenRouterClient, model: str, allowed_providers: list[str]):
+def make_case_recommendation_node(client: OpenRouterClient, model: str, allowed_providers: list[str],
+                                 system_prompt: str | None = None):
     def recommend(state: ProcessingState) -> ProcessingState:
         narrative = validate_input(state.get("narrative", ""))
         references = {
@@ -24,7 +25,7 @@ def make_case_recommendation_node(client: OpenRouterClient, model: str, allowed_
             "related_grievance_candidates": state.get("related_cases", []),
         }
         result = client.structured_chat(model, [
-            {"role": "system", "content": SYSTEM},
+            {"role": "system", "content": system_prompt or SYSTEM},
             {"role": "user", "content": json.dumps({
                 "registered_grievance": narrative,
                 "database_context": references,

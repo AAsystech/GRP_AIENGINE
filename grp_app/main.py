@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -15,8 +15,9 @@ import logging
 import re
 from datetime import datetime
 from pathlib import Path
+import traceback
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import text
 
 from grp_app.database import make_engine, schema_ready
@@ -26,8 +27,11 @@ from grp_app.citizen_identity import CitizenIdentity, IdentityFailure
 from grp_app.identity_contracts import ProfileUpdate, RegistrationRequest, normalize_email, normalize_mobile
 from grp_app.providers import MSG91Client
 from grp_app.providers import OpenRouterClient, ProviderError
-from grp_app.intake_ai import (IntakeUnderstanding, build_case_processing_graph, build_speech_graph,
+from grp_app.intake_ai import (IntakeUnderstanding, build_speech_graph,
                                build_understanding_graph, build_voice_intake_graph)
+from grp_app.agents.workflow import run_case_processing_agents
+from grp_app.agents.contracts import GeographyAgentOutput, IntakeAgentOutput
+from grp_app.ai.prompts.intake import PROMPT_VERSION as INTAKE_PROMPT_VERSION
 import base64
 import ipaddress
 import uuid
@@ -222,7 +226,9 @@ class GrievanceSubmitRequest(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     idempotency_key: uuid.UUID
     title: str | None = Field(default=None, min_length=1, max_length=200)
-    description: str = Field(min_length=1, max_length=10000)
+    description: str | None = Field(default=None, min_length=1, max_length=10000)
+    audio_base64: str | None = Field(default=None, min_length=8, max_length=13_400_000, repr=False)
+    audio_format: Literal['webm','m4a','mp4','wav','mp3'] | None = None
     language: Literal['en', 'te']
     incident_area_id: int | None = Field(default=None, gt=0)
     location_source: Literal['CITIZEN_TEXT_CONFIRMATION','CITIZEN_SELECTED','UNRESOLVED'] | None = None
@@ -232,6 +238,14 @@ class GrievanceSubmitRequest(BaseModel):
     external_ai_consent: bool = False
     source_channel: Literal['WEB', 'MOBILE']
     attachment: GrievanceAttachmentUpload | None = None
+
+    @model_validator(mode='after')
+    def require_one_input(self):
+        if self.input_mode == 'TEXT' and (not self.description or self.audio_base64 is not None or self.audio_format is not None):
+            raise ValueError('Text input must contain only a description')
+        if self.input_mode == 'VOICE' and (self.description is not None or self.audio_base64 is None or self.audio_format is None):
+            raise ValueError('Voice input must contain a recording')
+        return self
 
 
 class GrievanceRecord(BaseModel):
@@ -335,6 +349,20 @@ def _decode_attachment(payload: GrievanceAttachmentUpload | AttachmentRequest) -
     return content, hashlib.sha256(content).digest()
 
 
+def _decode_voice_input(payload: GrievanceSubmitRequest) -> tuple[bytes, str] | None:
+    if payload.audio_base64 is None:
+        return None
+    try:
+        content = base64.b64decode(payload.audio_base64, validate=True)
+    except (ValueError, base64.binascii.Error):
+        raise HTTPException(status_code=422, detail='Invalid recording') from None
+    if not content or len(content) > 10_000_000:
+        raise HTTPException(status_code=413, detail='Recording is too large')
+    content_type = {'webm': 'audio/webm', 'm4a': 'audio/mp4', 'mp4': 'audio/mp4',
+                    'wav': 'audio/wav', 'mp3': 'audio/mpeg'}[payload.audio_format]
+    return content, content_type
+
+
 class ApplicationAccess(BaseModel):
     roles: list[str]
     permissions: list[str]
@@ -414,7 +442,10 @@ def check_identity_origin(request: Request) -> None:
 
 def identity_error(exc: IdentityFailure):
     code = {'rate_limit': 429, 'invalid': 400, 'unauthorized': 401, 'unavailable': 503}.get(exc.code, 503)
-    raise HTTPException(status_code=code, detail='Unable to complete the request') from None
+    headers = {'Cache-Control': 'no-store'}
+    if exc.correlation_id is not None:
+        headers['X-Correlation-ID'] = str(exc.correlation_id)
+    raise HTTPException(status_code=code, detail='Unable to complete the request', headers=headers) from None
 
 
 def authenticated_principal(request: Request) -> dict[str, Any]:
@@ -954,6 +985,14 @@ def identity_logout(request: Request, response: Response):
 def process_case_processing(actor: int, ticket_id: int) -> None:
     """Process only a citizen-approved case after the registration transaction commits."""
     if not settings.openrouter_external_grievance_allowed:
+        correlation = uuid.uuid4()
+        try:
+            with engine.begin() as connection:
+                connection.execute(text('SELECT grp_api.flag_case_internal_review(:actor,:ticket,:correlation,:reason)'), {
+                    'actor': actor, 'ticket': ticket_id, 'correlation': correlation,
+                    'reason': 'PROVIDER_UNAVAILABLE'})
+        except Exception:
+            logger.warning('grievance correlation_id=%s operation=privacy_gate category=review_persistence_failed', correlation)
         return
     correlation = uuid.uuid4()
     lease_id = uuid.uuid4()
@@ -974,31 +1013,116 @@ def process_case_processing(actor: int, ticket_id: int) -> None:
                 connection.execute(text('SELECT grp_api.release_case_processing_job(:actor,:ticket,:lease,:category)'), {
                     'actor': actor, 'ticket': ticket_id, 'lease': lease_id, 'category': 'rate_limit'})
                 return
-        with engine.connect() as connection:
-            context = connection.execute(text('SELECT * FROM grp_api.case_route_context(:actor,:ticket)'),
-                {'actor': actor, 'ticket': ticket_id}).mappings().first()
-        if not context:
-            raise RuntimeError('case_context_unavailable')
         allowed_providers = [item.strip() for item in settings.openrouter_allowed_providers.split(',') if item.strip()]
         client = OpenRouterClient(settings.openrouter_api_key.get_secret_value(), settings.provider_timeout_seconds)
-        graph = build_case_processing_graph(client, settings.openrouter_planning_model, allowed_providers)
-        result = graph.invoke({'correlation_id': str(correlation), 'ticket_id': ticket_id,
-            'narrative': job['narrative'], 'title': job['title'],
-            'summary': job['summary'] or '', 'category_id': job['category_id'],
-            'location_area_id': job['incident_area_id'], 'language': job['language_code'],
-            'departments': context['departments'], 'officers': context['officers'],
-            'related_cases': context['related_cases']})['result']
+        with engine.connect() as connection:
+            input_row = connection.execute(text('SELECT * FROM grp_api.get_worker_grievance_input(:actor,:ticket,:lease)'),
+                {'actor': actor, 'ticket': ticket_id, 'lease': lease_id}).mappings().first()
+        if not input_row:
+            raise RuntimeError('worker_input_unavailable')
+        narrative = job['narrative']
+        if input_row['input_mode'] == 'VOICE':
+            narrative = input_row['transcript_text'] or ''
+            if not narrative:
+                audio = bytes(input_row['content_bytes']) if input_row['content_bytes'] is not None else b''
+                narrative = client.transcribe(settings.openrouter_stt_model, audio,
+                    input_row['audio_format'], job['language_code'], allowed_providers).strip()
+                with engine.begin() as connection:
+                    narrative = connection.execute(text('''SELECT grp_api.store_worker_transcript(
+                      :actor,:ticket,:lease,:correlation,:model,:transcript)'''), {
+                        'actor': actor, 'ticket': ticket_id, 'lease': lease_id,
+                        'correlation': uuid.uuid4(), 'model': settings.openrouter_stt_model,
+                        'transcript': narrative}).scalar_one()
+        initial_context = None
+        with engine.connect() as connection:
+            row = connection.execute(text('SELECT * FROM grp_api.case_route_context(:actor,:ticket)'),
+                {'actor': actor, 'ticket': ticket_id}).mappings().first()
+            if row:
+                initial_context = dict(row)
+        if not initial_context:
+            raise RuntimeError('case_context_unavailable')
+
+        def load_route_context() -> dict[str, object]:
+            with engine.connect() as connection:
+                row = connection.execute(text('SELECT * FROM grp_api.case_route_context(:actor,:ticket)'),
+                    {'actor': actor, 'ticket': ticket_id}).mappings().first()
+                if not row:
+                    return {}
+                route_context = dict(row)
+                candidates = connection.execute(text('''SELECT * FROM grp_api.case_assignment_candidates(
+                  :actor,:ticket)'''), {'actor': actor, 'ticket': ticket_id}).mappings().all()
+                route_context['officers'] = [dict(candidate) for candidate in candidates]
+                return route_context
+
+        def load_geography_candidates(query: str | None):
+            candidates: list[dict[str, object]] = []
+            with engine.connect() as connection:
+                if query and len(query.strip()) >= 2:
+                    rows = connection.execute(text('''SELECT * FROM grp_api.search_my_incident_locations(
+                      :actor,:query,:language)'''), {'actor': actor, 'query': query.strip(),
+                        'language': job['language_code']}).mappings().all()
+                    candidates.extend(dict(item) for item in rows)
+                registered = connection.execute(text('''SELECT * FROM grp_api.get_my_registered_routing_area(
+                  :actor,:language)'''), {'actor': actor, 'language': job['language_code']}).mappings().first()
+            registered_ids: list[int] = []
+            if registered:
+                area_id = int(registered['area_id'])
+                registered_ids.append(area_id)
+                if not any(int(item.get('area_id', -1)) == area_id for item in candidates):
+                    candidates.append({'area_id': area_id, 'label': registered['label'],
+                                       'area_kind': registered['area_kind'], 'registered_address': True})
+            return candidates[:100], registered_ids
+
+        def persist_agent_result(agent_id: str, output: object) -> None:
+            if agent_id == 'grievance_intake' and isinstance(output, IntakeAgentOutput):
+                understanding = output.understanding
+                with engine.begin() as connection:
+                    connection.execute(text('''SELECT grp_api.complete_case_intake(
+                      :actor,:ticket,:lease,:correlation,:model,:prompt,:title,:summary,:category,:confidence)'''), {
+                        'actor': actor, 'ticket': ticket_id, 'lease': lease_id, 'correlation': uuid.uuid4(),
+                        'model': settings.openrouter_extraction_model, 'prompt': INTAKE_PROMPT_VERSION,
+                        'title': understanding.subject, 'summary': understanding.summary,
+                        'category': understanding.issue_category_id, 'confidence': None})
+            elif agent_id == 'geography' and isinstance(output, GeographyAgentOutput) and output.selected_area_id:
+                with engine.begin() as connection:
+                    stored = connection.execute(text('''SELECT grp_api.persist_case_routing_location(
+                      :actor,:ticket,:lease,:correlation,:area,:source)'''), {
+                        'actor': actor, 'ticket': ticket_id, 'lease': lease_id, 'correlation': uuid.uuid4(),
+                        'area': output.selected_area_id, 'source': output.source}).scalar_one()
+                if not stored:
+                    raise RuntimeError('location_persistence_conflict')
+        def record_agent_execution(items: list[dict[str, object]]) -> None:
+            for item in items:
+                logger.info('grievance correlation_id=%s operation=agent_execution agent_id=%s elapsed_ms=%s tool_calls=%s model_calls=%s',
+                    correlation, item.get('agent_id', 'unknown'), item.get('elapsed_ms', 0),
+                    item.get('tool_calls', 0), item.get('model_calls', 0))
+        result = run_case_processing_agents(client=client,
+            models={'supervisor': settings.openrouter_reasoning_model,
+                    'intake': settings.openrouter_extraction_model,
+                    'geography': settings.openrouter_extraction_model,
+                    'routing': settings.openrouter_planning_model,
+                    'planning': settings.openrouter_planning_model},
+            providers=allowed_providers, correlation_id=str(correlation), ticket_id=ticket_id,
+            narrative=narrative, title=job['title'], summary=job['summary'] or '',
+            category_id=job['category_id'], location_area_id=job['incident_area_id'],
+            language=job['language_code'], context=initial_context,
+            geography_loader=load_geography_candidates, route_context_loader=load_route_context,
+            result_handler=persist_agent_result,
+            metadata_handler=record_agent_execution,
+            reuse_intake=bool(job['summary'] and job['title'] != 'Citizen grievance'))
+        recommendation = result.recommendation
         with engine.begin() as connection:
-            completed = connection.execute(text('''SELECT * FROM grp_api.complete_case_processing(
+            completed = connection.execute(text('''SELECT * FROM grp_api.complete_case_processing_v2(
               :actor,:ticket,:lease,:correlation,:model,:prompt,:department,:officer,:priority,
-              :related,:actions,:citizen_message,:officer_message,:requires_review)'''), {
+              :related,:actions,:citizen_message,:officer_message,:requires_review,:recipient_role,:designation)'''), {
                 'actor': actor, 'ticket': ticket_id, 'lease': lease_id, 'correlation': correlation,
                 'model': settings.openrouter_planning_model, 'prompt': 'grp-case-processing-v1',
-                'department': result.lead_department_id, 'officer': result.officer_user_id,
-                'priority': result.priority, 'related': result.related_ticket_ids,
-                'actions': json.dumps([item.model_dump() for item in result.proposed_actions]),
-                'citizen_message': result.citizen_message, 'officer_message': result.officer_message,
-                'requires_review': result.requires_human_review}).mappings().one()
+                'department': recommendation.lead_department_id, 'officer': recommendation.officer_user_id,
+                'priority': recommendation.priority, 'related': recommendation.related_ticket_ids,
+                'actions': json.dumps([item.model_dump() for item in recommendation.proposed_actions]),
+                'citizen_message': recommendation.citizen_message, 'officer_message': recommendation.officer_message,
+                'requires_review': recommendation.requires_human_review,
+                'recipient_role': result.recipient_role_code, 'designation': result.designation_role_id}).mappings().one()
             connection.execute(text("SELECT grp_api.finish_ai_intake(:correlation,'SUCCESS')"),
                 {'correlation': correlation})
         logger.info('grievance correlation_id=%s operation=case_processing category=complete state=%s',
@@ -1008,8 +1132,24 @@ def process_case_processing(actor: int, ticket_id: int) -> None:
         logger.warning('grievance correlation_id=%s operation=case_processing category=%s provider_status=%s',
             correlation, exc.category, exc.http_status if exc.http_status is not None else 'unavailable')
         _release_case_processing(actor, ticket_id, lease_id, category, claimed, ai_started, correlation)
-    except Exception:
-        logger.warning('grievance correlation_id=%s operation=case_processing category=workflow_or_database_error', correlation)
+    except Exception as exc:
+        sqlstate, column_name, table_name, constraint_name = safe_database_diagnostics(exc)
+        error_type = type(exc).__name__
+        if not re.fullmatch(r'[A-Za-z][A-Za-z0-9]{0,63}', error_type):
+            error_type = 'unknown'
+        category = 'database' if sqlstate != 'unavailable' else 'workflow'
+        frames = traceback.extract_tb(exc.__traceback__)
+        site = frames[-1] if frames else None
+        error_module = Path(site.filename).name if site else 'unavailable'
+        error_function = site.name if site else 'unavailable'
+        if not re.fullmatch(r'[A-Za-z0-9_.-]{1,64}', error_module):
+            error_module = 'unavailable'
+        if not re.fullmatch(r'[A-Za-z0-9_]{1,64}', error_function):
+            error_function = 'unavailable'
+        error_line = site.lineno if site and 1 <= site.lineno <= 100_000 else 'unavailable'
+        logger.warning('grievance correlation_id=%s operation=case_processing category=%s error_type=%s sqlstate=%s column=%s table=%s constraint=%s error_module=%s error_function=%s error_line=%s',
+            correlation, category, error_type, sqlstate, column_name, table_name, constraint_name,
+            error_module, error_function, error_line)
         _release_case_processing(actor, ticket_id, lease_id, 'database_error', claimed, ai_started, correlation)
 
 
@@ -1267,8 +1407,7 @@ def synthesize_speech(payload: AISpeechRequest, request: Request, response: Resp
 
 
 @app.post('/api/v1/grievances', tags=['grievances'])
-def submit_grievance(payload: GrievanceSubmitRequest, request: Request, response: Response,
-                     background_tasks: BackgroundTasks):
+def submit_grievance(payload: GrievanceSubmitRequest, request: Request, response: Response):
     check_identity_origin(request)
     response.headers['Cache-Control'] = 'no-store'
     try:
@@ -1282,6 +1421,7 @@ def submit_grievance(payload: GrievanceSubmitRequest, request: Request, response
     location_source = payload.location_source or (
         'CITIZEN_SELECTED' if payload.incident_area_id is not None else 'UNRESOLVED')
     attachment_content = _decode_attachment(payload.attachment) if payload.attachment else None
+    voice_content = _decode_voice_input(payload)
     try:
         with engine.begin() as connection:
             row = connection.execute(text('''SELECT * FROM grp_api.create_grievance_v2(
@@ -1290,19 +1430,29 @@ def submit_grievance(payload: GrievanceSubmitRequest, request: Request, response
                 'actor': actor, 'correlation': correlation, 'key': payload.idempotency_key,
                 'digest': digest, 'draft': payload.ai_draft_id,
                 'title': payload.title.strip() if payload.title else None,
-                'description': payload.description.strip(), 'language': payload.language,
+                'description': (payload.description.strip() if payload.description else
+                                'Voice grievance recording received.'), 'language': payload.language,
                 'area': payload.incident_area_id, 'location_source': location_source,
                 'input_mode': payload.input_mode, 'summary': payload.confirmed_summary,
                 'ai_consent': payload.external_ai_consent,
                 'channel': payload.source_channel}).mappings().one()
+            if voice_content and row['created']:
+                audio_bytes, audio_type = voice_content
+                connection.execute(text('''SELECT grp_api.store_citizen_voice_input(
+                  :actor,:correlation,:ticket,:format,:content_type,:content,:digest)'''), {
+                    'actor': actor, 'correlation': correlation, 'ticket': row['ticket_id'],
+                    'format': payload.audio_format, 'content_type': audio_type,
+                    'content': audio_bytes, 'digest': hashlib.sha256(audio_bytes).digest()})
             if payload.attachment and attachment_content and row['created']:
                 connection.execute(text('''SELECT grp_api.add_citizen_attachment(
                     :actor,:correlation,:ticket,:name,:content_type,:content,:digest)'''), {
                     'actor': actor, 'correlation': correlation, 'ticket': row['ticket_id'],
                     'name': payload.attachment.file_name, 'content_type': payload.attachment.content_type,
                     'content': attachment_content[0], 'digest': attachment_content[1]})
-        if row['created'] and payload.external_ai_consent and payload.incident_area_id is not None:
-            background_tasks.add_task(process_case_processing, actor, row['ticket_id'])
+            if row['created'] and not payload.external_ai_consent:
+                connection.execute(text('SELECT grp_api.flag_case_internal_review(:actor,:ticket,:correlation,:reason)'), {
+                    'actor': actor, 'ticket': row['ticket_id'], 'correlation': correlation,
+                    'reason': 'AI_CONSENT_NOT_PROVIDED'})
         return {'ticket_id': row['ticket_id'], 'ticket_number': row['ticket_number'],
                 'created': row['created'], 'status': 'OPEN', 'routing_state': row['routing_state'],
                 'attachment_stored': bool(payload.attachment)}
@@ -1377,7 +1527,7 @@ def search_incident_locations(request: Request, response: Response,
 
 @app.post('/api/v1/grievances/{ticket_id}/location', tags=['grievances'])
 def confirm_grievance_location(ticket_id: int, payload: LocationConfirmationRequest,
-                               request: Request, response: Response, background_tasks: BackgroundTasks):
+                               request: Request, response: Response):
     check_identity_origin(request)
     response.headers['Cache-Control'] = 'no-store'
     try:
@@ -1389,8 +1539,6 @@ def confirm_grievance_location(ticket_id: int, payload: LocationConfirmationRequ
         with engine.begin() as connection:
             connection.execute(text('SELECT grp_api.confirm_grievance_location(:actor,:ticket,:area,:correlation)'), {
                 'actor': actor, 'ticket': ticket_id, 'area': payload.area_id, 'correlation': correlation})
-        if settings.openrouter_external_grievance_allowed:
-            background_tasks.add_task(process_case_processing, actor, ticket_id)
         return {'status': 'location_confirmed', 'routing_state': 'PENDING_ROUTING'}
     except Exception as exc:
         sqlstate = getattr(getattr(exc, 'orig', None), 'sqlstate', None)
@@ -1474,6 +1622,23 @@ def ready():
     if not schema_ready(engine):
         raise HTTPException(status_code=503, detail="Database or migration readiness unavailable")
     return {"status": "ready", "database": "ready"}
+
+
+@app.get("/health/workers", tags=["health"])
+def grievance_worker_health():
+    correlation = uuid.uuid4()
+    try:
+        with engine.connect() as connection:
+            workers = connection.execute(text("SELECT * FROM grp_api.grievance_worker_health()"))\
+                .mappings().all()
+        healthy = bool(workers) and all(bool(worker["healthy"]) for worker in workers)
+        return {"status": "ready" if healthy else "unavailable", "workers": [
+            {"name": worker["worker_name"], "state": worker["worker_state"],
+             "last_seen_at": worker["last_seen_at"], "healthy": bool(worker["healthy"])}
+            for worker in workers]}
+    except Exception:
+        logger.warning("grievance correlation_id=%s operation=worker_health category=database_unavailable", correlation)
+        raise HTTPException(status_code=503, detail="Worker health is unavailable") from None
 
 
 def runtime_status():

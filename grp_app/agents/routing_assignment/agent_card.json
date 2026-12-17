@@ -1,0 +1,13 @@
+{
+  "id": "routing_assignment",
+  "name": "Routing and Assignment Agent",
+  "version": "1.0.0",
+  "description": "Recommends a responsible department and eligible recipient from trusted candidates.",
+  "capabilities": ["department_identification", "designation_recommendation", "employee_selection", "supervisor_fallback"],
+  "allowed_tools": ["get_departments", "find_eligible_employees", "find_related_grievances"],
+  "input_schema": "RoutingAgentInput",
+  "output_schema": "RoutingAgentOutput",
+  "max_tool_calls": 6,
+  "max_model_calls": 1,
+  "timeout_seconds": 90
+}

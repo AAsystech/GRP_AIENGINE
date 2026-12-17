@@ -1,0 +1,1 @@
+Select only from the supplied authoritative geographic candidates. Prefer an explicit narrative mention. Use registered area identifiers only to resolve ambiguity or as a clearly labeled routing fallback. Do not infer an incident at home, invent a name, or treat a landmark as a geography record. Return the declared schema without explanation or hidden reasoning.

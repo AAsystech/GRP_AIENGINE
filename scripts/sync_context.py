@@ -27,7 +27,7 @@ ALLOWLIST = (
     "docs/requirements/traceability.csv",
     "docs/requirements/uat-traceability.csv",
     "docs/adr/README.md",
-    *(f"docs/adr/ADR-{n:03d}.md" for n in range(1, 13)),
+    *(f"docs/adr/ADR-{n:03d}.md" for n in range(1, 14)),
 )
 DESTINATIONS = ("GRP_UI", "GRP_DB")
 CONTEXT_DIR = PurePosixPath("docs/shared/context")

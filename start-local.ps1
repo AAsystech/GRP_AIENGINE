@@ -57,6 +57,16 @@ if ($apiExisting) {
   $apiStarted = Start-Process -FilePath $python -ArgumentList @('-m','uvicorn','grp_app.main:app','--host','127.0.0.1','--port',"$ApiPort",'--reload') -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $temp "$apiServiceName.log") -RedirectStandardError (Join-Path $temp "$apiServiceName-error.log")
   $apiStarted.Id | Set-Content -LiteralPath (Join-Path $temp "$apiServiceName.pid")
 }
+$workerStarted = $null
+$workerName = 'worker'
+$workerExpected = "$python*grp_app.workers.grievance_worker*"
+$workerExisting = Get-OwnedProcess $workerName $workerExpected
+if (-not $workerExisting) {
+  $workerStarted = Start-Process -FilePath $python -ArgumentList @('-m','grp_app.workers.grievance_worker') `
+    -WorkingDirectory $root -WindowStyle Hidden -PassThru `
+    -RedirectStandardOutput (Join-Path $temp 'worker.log') -RedirectStandardError (Join-Path $temp 'worker-error.log')
+  $workerStarted.Id | Set-Content -LiteralPath (Join-Path $temp 'worker.pid')
+}
 $webStarted = $null
 try {
   if (-not $SkipWeb) {
@@ -77,7 +87,7 @@ try {
   if (-not (Wait-Http "http://127.0.0.1:$ApiPort/health/ready" 45)) { throw "API did not become ready. See $temp/$apiServiceName-error.log" }
   if (-not $SkipWeb -and -not (Wait-Http "http://127.0.0.1:$WebPort" 90)) { throw "Frontend did not become ready. See $temp/$webServiceName-error.log" }
 } catch {
-  foreach ($process in @($webStarted, $apiStarted)) { if ($process) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } }
+  foreach ($process in @($webStarted, $workerStarted, $apiStarted)) { if ($process) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } }
   throw
 }
 Write-Host 'Local GRP services are ready:'
@@ -85,3 +95,4 @@ if (-not $SkipWeb) { Write-Host "  Expo:      http://127.0.0.1:$WebPort" }
 Write-Host "  FastAPI:   http://127.0.0.1:$ApiPort"
 Write-Host "  Swagger:   http://127.0.0.1:$ApiPort/docs"
 Write-Host "  Readiness: http://127.0.0.1:$ApiPort/health/ready"
+Write-Host "  Worker:    http://127.0.0.1:$ApiPort/health/workers"

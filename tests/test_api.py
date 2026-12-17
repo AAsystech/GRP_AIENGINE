@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+import uuid
 from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient
@@ -11,7 +12,9 @@ import pytest
 from pydantic import SecretStr
 
 from grp_app.database import assert_local_database_url, make_engine, schema_ready
-from grp_app.main import AIIntakeRequest, GrievanceAttachmentUpload, _decode_attachment, app
+from grp_app.citizen_identity import IdentityFailure
+from grp_app.main import (AIIntakeRequest, GrievanceAttachmentUpload, GrievanceSubmitRequest,
+                          _decode_attachment, _decode_voice_input, app)
 
 
 def test_liveness():
@@ -32,6 +35,32 @@ def test_grievance_attachment_validation_and_repr_are_safe():
     with pytest.raises(HTTPException) as error:
         _decode_attachment(mismatched)
     assert getattr(error.value, 'status_code', None) == 422
+
+
+def test_single_submit_contract_accepts_text_or_original_voice_recording():
+    from pydantic import ValidationError
+
+    common = {'idempotency_key': str(uuid.uuid4()), 'language': 'en', 'source_channel': 'WEB'}
+    text = GrievanceSubmitRequest(**common, input_mode='TEXT', description='A blocked drainage grate.')
+    assert _decode_voice_input(text) is None
+
+    encoded = 'ZmljdGlvbmFsLWF1ZGlv'
+    voice = GrievanceSubmitRequest(**common, input_mode='VOICE', audio_base64=encoded,
+                                   audio_format='webm', external_ai_consent=True)
+    content, media_type = _decode_voice_input(voice) or (b'', '')
+    assert content == b'fictional-audio'
+    assert media_type == 'audio/webm'
+    assert encoded not in repr(voice)
+
+    with pytest.raises(ValidationError):
+        GrievanceSubmitRequest(**common, input_mode='VOICE', description='Not allowed with voice',
+                               audio_base64=encoded, audio_format='webm')
+    with pytest.raises(ValidationError):
+        GrievanceSubmitRequest(**common, input_mode='TEXT', audio_base64=encoded, audio_format='webm')
+    malformed = GrievanceSubmitRequest(**common, input_mode='VOICE', audio_base64='!!!!!!!!', audio_format='webm')
+    with pytest.raises(HTTPException) as error:
+        _decode_voice_input(malformed)
+    assert error.value.status_code == 422
 
 
 def test_ai_intake_accepts_voice_transcript_length_and_bounds_clarification_history():
@@ -81,6 +110,40 @@ def test_invalid_verification_is_audited_without_retaining_input(monkeypatch):
     audit._failure.assert_called_once()
     assert audit._failure.call_args.args[1] == 'INVALID'
     assert 'sensitive-code' not in str(audit._failure.call_args)
+
+
+def test_provider_outage_during_login_verification_returns_safe_503_without_session(monkeypatch):
+    class UnavailableIdentity:
+        def login(self, challenge_id, contact, otp):
+            raise IdentityFailure('unavailable')
+
+    monkeypatch.setattr('grp_app.main.identity_service', lambda: UnavailableIdentity())
+    with TestClient(app) as client:
+        response = client.post('/api/v1/identity/login/verify', json={
+            'challenge_id': str(uuid.uuid4()), 'contact': '+919876543210', 'otp': '123456'})
+
+    assert response.status_code == 503
+    assert response.json() == {'detail': 'Unable to complete the request'}
+    assert 'set-cookie' not in response.headers
+
+
+def test_identity_provider_failure_returns_safe_correlation_header(monkeypatch):
+    correlation = uuid.uuid4()
+
+    class UnavailableIdentity:
+        def login(self, challenge_id, contact, otp):
+            raise IdentityFailure('unavailable', correlation_id=correlation)
+
+    monkeypatch.setattr('grp_app.main.identity_service', lambda: UnavailableIdentity())
+    with TestClient(app) as client:
+        response = client.post('/api/v1/identity/login/verify', json={
+            'challenge_id': str(uuid.uuid4()), 'contact': '+919876543210', 'otp': '123456'})
+
+    assert response.status_code == 503
+    assert response.json() == {'detail': 'Unable to complete the request'}
+    assert response.headers['x-correlation-id'] == str(correlation)
+    assert response.headers['cache-control'] == 'no-store'
+    assert 'set-cookie' not in response.headers
 
 
 def test_geographic_options_are_database_backed_and_parameterized(monkeypatch):

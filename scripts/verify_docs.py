@@ -383,7 +383,7 @@ def verify_workspace(workspace: Path) -> list[str]:
     ai = workspace / "GRP_AIENGINE"
     adr_dir = ai / "docs/adr"
     adrs = sorted(adr_dir.glob("ADR-[0-9][0-9][0-9].md")) if adr_dir.exists() else []
-    expected_adrs = {f"ADR-{number:03d}.md" for number in range(1, 13)}
+    expected_adrs = {f"ADR-{number:03d}.md" for number in range(1, 14)}
     actual_adrs = {path.name for path in adrs}
     issues.extend(exact_set_issue("canonical ADR files", actual_adrs, expected_adrs))
     for adr in adrs:

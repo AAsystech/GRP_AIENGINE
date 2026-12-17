@@ -1,6 +1,14 @@
 # MSG91 owner setup and integration assessment
 
-Status: planning only, architecture and security approval pending. Do not enter secrets in chat. Do not configure or send a chargeable OTP until the owner separately authorizes the external setup/test. The owner creates/manages the account, delivery, credentials, DNS, registrations, billing and `.env`; the agent never creates an account, pays or accesses production.
+Status: historical setup guidance; the widget integration is implemented. Do not enter secrets in chat. The owner manages the account, credentials, delivery, billing and `.env`; the agent never accesses provider credentials or account records.
+
+## Current implementation and timeout investigation (2026-12-15)
+
+GRP uses the MSG91 OTP Widget server flow: `sendOtp` creates the provider request ID, `verifyOtp` returns an access token, and `verifyAccessToken` confirms the identifier before GRP creates a local session. Authkey, widget ID and OTP remain server-side or in the user's direct UI entry; they are not logged. Registration and login are separate challenges. A provider timeout after the OTP verification step leaves the challenge uncertain and must not create a session.
+
+The previous adapter incorrectly used `api.msg91.com` for every widget operation. The access-token verification call is now directed to `https://control.msg91.com/api/v5/widget/verifyAccessToken`; send, retry and OTP verification retain the widget API host. This corrects the endpoint split based on MSG91's server-side widget flow and the endpoint-specific API catalog. A mocked transport test asserts the access-token URL and payload. No live provider request was made to validate this correction, and no new OTP was sent. The supplied timeout log therefore remains an unverified live acceptance until the owner authorizes another bounded test and enters the OTP directly in the UI.
+
+An identity provider failure now returns a generic `no-store` response with a safe `X-Correlation-ID` that matches sanitized backend diagnostics. This lets the next test distinguish an access-token timeout from an unrelated 400 without logging contacts or OTPs.
 
 ## Proposed integration
 

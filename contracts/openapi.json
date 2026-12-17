@@ -1415,6 +1415,25 @@
         }
       }
     },
+    "/health/workers": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Grievance Worker Health",
+        "operationId": "grievance_worker_health_health_workers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/runtime/status": {
       "get": {
         "tags": [
@@ -2290,10 +2309,48 @@
             "title": "Title"
           },
           "description": {
-            "type": "string",
-            "maxLength": 10000,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Description"
+          },
+          "audio_base64": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 13400000,
+                "minLength": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Base64"
+          },
+          "audio_format": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "webm",
+                  "m4a",
+                  "mp4",
+                  "wav",
+                  "mp3"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Format"
           },
           "language": {
             "type": "string",
@@ -2392,7 +2449,6 @@
         "type": "object",
         "required": [
           "idempotency_key",
-          "description",
           "language",
           "source_channel"
         ],

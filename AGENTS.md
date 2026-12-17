@@ -23,6 +23,16 @@ Follow the currently approved feature spec, plan and tasks on its authorized fea
 - Citizen-facing AI endpoints require external-content approval. The synthetic-only approval reference is handled by a fixed, loopback-only development smoke route that does not accept user content.
 - Follow `docs/ai/langgraph-development.md` for graph/node/state/prompt/provider boundaries, tests, and the currently unsupported durable checkpoint/resumption requirements.
 
+## GRP-012 grievance workflow
+- The owner-directed primary citizen flow is one text or recording submission; do not add mandatory AI review, citizen clarification, title/category/department/priority selection, location selection, or GPS.
+- The hierarchical implementation is in `grp_app/agents/`: `supervisor` delegates to `grievance_intake`, `geography`, `routing_assignment`, and `resolution_planning` through a trusted registry. Every agent needs a typed contract, validated card, skill and runtime prompt. Agent card metadata is not a security boundary.
+- Register shared capabilities in `grp_app/tools/registry.py`; grant tools by capability in code. Never bind unrestricted SQL or write tools to a model. Deterministic services validate location and recipient candidates and perform transactions/audit.
+- `grp_app/workers/grievance_worker.py` processes the PostgreSQL outbox using leases. Start it independently with `./start-worker.ps1`; keep API and UI hot reload independent. Worker health is exposed by `/health/workers`.
+- Database changes belong in `GRP_DB/changelog/` and the master Liquibase changelog. Do not rewrite applied changesets. Validate fresh and populated upgrades with the documented disposable database scripts before `./scripts/local-db.ps1 -Action migrate`.
+- Add independent agent contract tests under `tests/agents/`; use synthetic clients for routine tests. Do not repeat a live provider smoke call already recorded as successful.
+- UI work follows `GRP_UI/docs/prototype/index.html`. Run `npm run typecheck`, focused Playwright workflows, and `npm run prototype:compare` where the local browser and services are available. Do not alter the approved prototype to make comparisons pass.
+- The legacy `/ai/intake/understanding` flow is not the primary citizen submission path. Ordinary citizen content stays behind external consent and the separately required privacy approval.
+
 ## Approval and Git
 No approval is implied by a plan, an AI recommendation, an instruction file, or a passing automated check. Preserve history and remotes. Use the feature branch explicitly authorized for the active task; stop if unexpected user work or dirty state is found. Never reset, stash, discard or overwrite it. No commit/push/merge without subsequent human authorization.
 

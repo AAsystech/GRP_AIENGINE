@@ -159,6 +159,7 @@ def binary_json_transport(url: str, headers: dict[str, str], payload: dict[str, 
 
 class MSG91Client:
     BASE = 'https://api.msg91.com/api/v5/widget/'
+    ACCESS_TOKEN_VERIFY_URL = 'https://control.msg91.com/api/v5/widget/verifyAccessToken'
 
     def __init__(self, auth_key: str, widget_id: str, timeout: float = 20, transport: Transport = json_transport):
         if not auth_key.strip() or not widget_id.strip() or not 0 < timeout <= 120:
@@ -166,8 +167,8 @@ class MSG91Client:
         self._key, self._widget, self._timeout, self._transport = auth_key, widget_id, timeout, transport
         self.last_http_status: int | None = None
 
-    def _call(self, operation: str, payload: dict[str, Any]) -> str:
-        body = self._transport(self.BASE + operation, {'authkey': self._key, 'content-type': 'application/json'}, payload, self._timeout)
+    def _post(self, url: str, payload: dict[str, Any]) -> str:
+        body = self._transport(url, {'authkey': self._key, 'content-type': 'application/json'}, payload, self._timeout)
         self.last_http_status = getattr(body, 'http_status', None)
         message = body.get('message')
         if body.get('type') != 'success' or not isinstance(message, str) or not message.strip():
@@ -177,6 +178,9 @@ class MSG91Client:
                                 http_status=self.last_http_status, business_status='rejected' if is_error else 'unknown',
                                 markers=provider_error_markers(body))
         return message
+
+    def _call(self, operation: str, payload: dict[str, Any]) -> str:
+        return self._post(self.BASE + operation, payload)
 
     def send(self, identifier: str) -> str:
         return self._call('sendOtp', {'widgetId': self._widget, 'identifier': identifier})
@@ -193,7 +197,7 @@ class MSG91Client:
     def verify_access_token(self, token: str, expected_identifier: str) -> None:
         # MSG91 widget returns international phone numbers without the leading +.
         # Normalize only this documented representation; reject every other mismatch.
-        identifier = self._call('verifyAccessToken', {'access-token': token})
+        identifier = self._post(self.ACCESS_TOKEN_VERIFY_URL, {'access-token': token})
         if expected_identifier.startswith('+') and identifier.isascii() and identifier.isdigit():
             identifier = '+' + identifier
         if identifier != expected_identifier:

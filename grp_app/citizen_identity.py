@@ -36,8 +36,9 @@ def _sqlstate(exc: SQLAlchemyError) -> str | None:
 
 
 class IdentityFailure(Exception):
-    def __init__(self, code: str):
+    def __init__(self, code: str, correlation_id: uuid.UUID | None = None):
         self.code = code
+        self.correlation_id = correlation_id
         super().__init__(code)
 
 
@@ -377,16 +378,26 @@ class CitizenIdentity:
                 _diagnostic(correlation, stage, 'database', sqlstate=_sqlstate(exc))
             else:
                 _diagnostic(correlation, stage, 'encryption' if isinstance(exc, ChallengeProtectionError) else 'invalid')
+            provider_unavailable = isinstance(exc, ProviderError) and (
+                exc.category in {'timeout', 'network', 'dns', 'tls', 'http_error'} or
+                (exc.http_status is not None and exc.http_status >= 500))
+            state_update_failed = False
             try:
                 with self.engine.begin() as connection:
                     connection.execute(text("UPDATE grp.auth_challenges SET state='UNCERTAIN' WHERE challenge_id=:id AND state='VERIFYING'"), {'id': challenge})
-                self._failure(correlation, 'INVALID')
-            except (SQLAlchemyError, IdentityFailure):
-                pass
-            raise IdentityFailure('invalid') from None
+            except SQLAlchemyError as db_exc:
+                _diagnostic(correlation, 'challenge_uncertain', 'database', sqlstate=_sqlstate(db_exc))
+                state_update_failed = True
+            try:
+                self._failure(correlation, 'PROVIDER' if isinstance(exc, ProviderError) else 'INVALID')
+            except IdentityFailure:
+                state_update_failed = True
+            raise IdentityFailure('unavailable' if provider_unavailable or state_update_failed else 'invalid',
+                                  correlation_id=correlation) from None
 
     def register(self, challenge: uuid.UUID, profile: RegistrationRequest, otp: str) -> None:
         normalized, correlation = self._verify(challenge, 'REGISTER', profile.mobile, otp, profile)
+        stage = 'registration_legacy_collision'
         try:
             with self.engine.begin() as connection:
                 self._context(connection, correlation)
@@ -401,28 +412,34 @@ class CitizenIdentity:
                     {'digits': normalized[1:], 'email': profile.email}).first()
                 if legacy:
                     raise IdentityFailure('invalid')
+                stage = 'registration_service_country'
                 country = connection.execute(text('''SELECT 1 FROM grp.countries WHERE country_id=:id
                     AND is_active IS TRUE AND is_service_country IS TRUE'''), {'id': profile.country_id}).first()
                 if not country:
                     raise IdentityFailure('invalid')
+                stage = 'registration_create_user'
                 user_id = connection.execute(text('''INSERT INTO grp.users(first_name,last_name,is_active,account_state,preferred_language,user_type)
                     VALUES (:first,:last,true,'PENDING',:language,'1') RETURNING user_id'''),
                     {'first': profile.first_name, 'last': profile.last_name, 'language': profile.language}).scalar_one()
+                stage = 'registration_create_contacts'
                 connection.execute(text('''INSERT INTO grp.user_contacts(user_id,channel,normalized_value,verified_at)
                     VALUES (:user,'SMS',:value,now())'''), {'user': user_id, 'value': normalized})
                 if profile.email:
                     connection.execute(text("INSERT INTO grp.user_contacts(user_id,channel,normalized_value) VALUES (:user,'EMAIL',:value)"),
                                        {'user': user_id, 'value': profile.email})
+                stage = 'registration_create_address'
                 connection.execute(text('''INSERT INTO grp.user_addresses
                     (user_id,country_id,state_area_id,district_area_id,sub_district_area_id,local_body_area_id,city_area_id,address_line1,address_line2,postal_code)
                     VALUES (:user,:country_id,:state_area_id,:district_area_id,:sub_district_area_id,:local_body_area_id,:city_area_id,:address_line1,:address_line2,:postal_code)'''),
                     {'user': user_id, **profile.model_dump()})
+                stage = 'registration_activate_user'
                 connection.execute(text("UPDATE grp.users SET account_state='ACTIVE' WHERE user_id=:user"), {'user': user_id})
+                stage = 'registration_consume_challenge'
                 result = connection.execute(text("UPDATE grp.auth_challenges SET state='CONSUMED',consumed_at=now() WHERE challenge_id=:id AND state='VERIFYING'"), {'id': challenge})
                 if result.rowcount != 1:
                     raise IdentityFailure('invalid')
         except (SQLAlchemyError, IdentityFailure) as exc:
-            _diagnostic(correlation, 'registration_commit', 'database' if isinstance(exc, SQLAlchemyError) else 'invalid',
+            _diagnostic(correlation, stage, 'database' if isinstance(exc, SQLAlchemyError) else 'invalid',
                         sqlstate=_sqlstate(exc) if isinstance(exc, SQLAlchemyError) else None)
             self._failure(correlation, 'INVALID')
             raise IdentityFailure('invalid') from None

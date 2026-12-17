@@ -8,9 +8,11 @@ $temp = Join-Path $root '.tmp'
 if ($ApiPort -lt 1 -or $ApiPort -gt 65535 -or $WebPort -lt 1 -or $WebPort -gt 65535) { throw 'API and web ports must be in the range 1..65535.' }
 $apiName = if ($ApiPort -eq 8000) { 'api' } else { "api-$ApiPort" }
 $webName = if ($WebPort -eq 8081) { 'web' } else { "web-$WebPort" }
+$workerName = 'worker'
 $webCli = Join-Path $workspace 'GRP_UI/node_modules/expo/bin/cli'
 $services = @(
   @{ Name = $webName; Expected = "$webCli*--port $WebPort" },
+  @{ Name = $workerName; Expected = 'grp_app.workers.grievance_worker' },
   @{ Name = $apiName; Expected = "grp_app.main:app*--port $ApiPort" }
 )
 foreach ($service in $services) {

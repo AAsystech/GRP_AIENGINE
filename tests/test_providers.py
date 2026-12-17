@@ -2,6 +2,7 @@ import json
 import base64
 import io
 import logging
+import uuid
 from unittest.mock import MagicMock
 from urllib.error import HTTPError
 
@@ -10,6 +11,7 @@ from pydantic import ValidationError
 
 from grp_app.providers import MSG91Client, OpenRouterClient, ProviderError, json_transport, provider_error_category, provider_error_markers
 from grp_app.citizen_identity import CitizenIdentity, IdentityFailure
+from grp_app.challenge_crypto import encrypt_request_id
 from grp_app.identity_contracts import RegistrationRequest
 from grp_app.settings import Settings
 
@@ -35,6 +37,7 @@ def test_msg91_widget_contract_and_identifier_binding():
     assert calls[0][2] == {'widgetId': 'test-widget', 'identifier': '919999999999'}
     assert calls[1][2] == {'widgetId': 'test-widget', 'reqId': 'request-id'}
     assert calls[2][2]['otp'] == '123456'
+    assert calls[3][0] == 'https://control.msg91.com/api/v5/widget/verifyAccessToken'
     assert calls[3][2] == {'access-token': 'provider-token'}
 
 
@@ -46,6 +49,61 @@ def test_msg91_provider_failure_and_wrong_identifier_fail_closed():
     client = MSG91Client('key', 'widget', transport=lambda *args: {'type': 'success', 'message': 'other'})
     with pytest.raises(ProviderError, match='does not match'):
         client.verify_access_token('token', 'expected')
+
+
+def test_msg91_access_token_timeout_is_uncertain_and_audited_as_provider_failure(caplog):
+    challenge = uuid.uuid4()
+    encryption_key = b'e' * 32
+    encrypted_request = encrypt_request_id(encryption_key, challenge, 'LOGIN', 'synthetic-request')
+    statements = []
+
+    class Result:
+        rowcount = 1
+
+        def first(self):
+            return (encrypted_request,)
+
+    class Connection:
+        def execute(self, statement, params=None):
+            statements.append((str(statement), params or {}))
+            if 'RETURNING provider_request_ciphertext' in str(statement):
+                return Result()
+            return Result()
+
+    class Transaction:
+        def __enter__(self):
+            return Connection()
+
+        def __exit__(self, *_):
+            return False
+
+    class Engine:
+        def begin(self):
+            return Transaction()
+
+    class TimeoutProvider:
+        def verify(self, request_id, otp):
+            assert request_id == 'synthetic-request'
+            assert otp == '123456'
+            return 'synthetic-access-token'
+
+        def verify_access_token(self, token, expected_identifier):
+            assert token == 'synthetic-access-token'
+            raise ProviderError('sanitized provider failure', category='timeout')
+
+    identity = CitizenIdentity(Engine(), TimeoutProvider(), encryption_key, b'b' * 32, b's' * 32)
+    with caplog.at_level(logging.WARNING, logger='uvicorn.error'):
+        with pytest.raises(IdentityFailure) as failure:
+            identity._verify(challenge, 'LOGIN', '+919876543210', '123456')
+
+    assert failure.value.code == 'unavailable'
+    assert isinstance(failure.value.correlation_id, uuid.UUID)
+    assert any("state='UNCERTAIN'" in statement for statement, _ in statements)
+    audit = next(params for statement, params in statements if 'record_auth_failure' in statement)
+    assert audit['reason'] == 'PROVIDER'
+    assert '123456' not in caplog.text
+    assert 'synthetic-access-token' not in caplog.text
+    assert '+919876543210' not in caplog.text
 
 
 def test_provider_http_error_categories_never_include_response_data(monkeypatch):

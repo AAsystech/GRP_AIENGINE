@@ -1,0 +1,13 @@
+{
+  "id": "grievance_intake",
+  "name": "Grievance Intake Agent",
+  "version": "1.0.0",
+  "description": "Extracts issue understanding, concise title/summary, category and location mentions.",
+  "capabilities": ["grievance_understanding", "issue_category_identification"],
+  "allowed_tools": ["get_issue_categories"],
+  "input_schema": "IntakeAgentInput",
+  "output_schema": "IntakeAgentOutput",
+  "max_tool_calls": 2,
+  "max_model_calls": 1,
+  "timeout_seconds": 90
+}
