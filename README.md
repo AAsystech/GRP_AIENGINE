@@ -1,21 +1,116 @@
-# GRP_AIENGINE
-AI-enabled Government Resource Planning backend, business services, LangGraph agents, APIs and orchestration.
+# GRP_AIENGINE — FixZup
 
-## Repository foundation
-GRP_AIENGINE is the canonical owner of shared GRP architecture, business requirements, glossary, ADRs, engineering instructions and shared context. The approved technical direction does not mean technology validation or government/security/cloud approvals are complete. The BRD is draft and the original PDF is authoritative. Read `AGENTS.md`, `docs/architecture.md`, `docs/security.md`, `docs/requirements/`, `docs/engineering-playbook.md`, and relevant ADRs before work.
+GRP_AIENGINE is the backend and AI orchestration engine for FixZup, a public-service grievance application. Citizens report issues through text or voice. AI understands the grievance, investigates its location and discovers the appropriate government department and employee. The backend validates and persists the assignment and makes the result available to the citizen and employee.
 
-## Local DEV-01 runtime
+## Repository responsibilities
 
-Python 3.12.14 is pinned. Install with `uv sync --frozen --extra dev`. Copy `.env.example` to `.env` and set `DATABASE_URL` to the local `grp_app` connection. Copy `GRP_DB/.env.example` to `GRP_DB/.env` and set random local-only passwords. From this repository, run `./start-local.ps1` to start PostgreSQL, apply Liquibase, and launch FastAPI and Expo; override ports with `./start-local.ps1 -ApiPort 8001 -WebPort 8083`. Database host port is set in `GRP_DB/.env`; `EXPO_PUBLIC_API_URL` configures another reachable backend address. Run `./test-local.ps1` for the backend, PostgreSQL, TypeScript, and browser integration checks. Run `./stop-local.ps1` to stop local processes and the PostgreSQL container while retaining its volume.
+| Repository | Ownership |
+|---|---|
+| [GRP_AIENGINE](https://github.com/AAsystech/GRP_AIENGINE) | REST APIs, identity, authorization, business services, AI agents and background execution |
+| [GRP_DB](https://github.com/AAsystech/GRP_DB) | PostgreSQL schema, Liquibase, seed data and database lifecycle |
+| [GRP_UI](https://github.com/AAsystech/GRP_UI) | Expo / React Native web and mobile applications |
 
-Default addresses: Expo `http://127.0.0.1:8081`, FastAPI `http://127.0.0.1:8000`, Swagger `http://127.0.0.1:8000/docs`, liveness `/health/live`, readiness `/health/ready`, and runtime status `/api/v1/runtime/status`. The development-only `/dev-demo` and `POST /api/v1/runtime/workflow` use synthetic preview data and never create an official grievance. The citizen `/api/v1/grievances` endpoint accepts a single text or recording submission, persists it, and queues durable processing for the separately launched worker. Ordinary grievance content remains blocked from external AI until a recorded privacy approval is configured. API status reports PostgreSQL, Liquibase, worker and provider readiness. OpenAPI is at `/openapi.json`; export the checked-in contract with `uv run python scripts/export_openapi.py`, then regenerate UI types from `GRP_UI` with `npm run api:generate`.
+Keep the repositories as siblings in a common workspace. Each repository owns its implementation and documentation.
 
-The development preview uses synthetic input and a deterministic provider; it makes no external AI calls or government decisions. The citizen submission flow is a separate, database-backed workflow. OpenRouter content calls require consent plus the applicable privacy approval; MSG91 sends live OTPs and may incur charges. Do not send actual grievance text/audio to a provider without approval. `uv.lock`, `package-lock.json`, Python 3.12.14 and Node 22.19.0 pin the development toolchain. From the workspace root, run `python GRP_AIENGINE/scripts/sync_context.py --check` and `python GRP_AIENGINE/scripts/verify_docs.py`.
+## Architecture
 
-For independent hot-reload development, run `./scripts/local-db.ps1 -Action migrate` from `GRP_DB`, then `./start-api.ps1` from `GRP_AIENGINE`. The API script builds the loopback database URL using `POSTGRES_HOST_PORT` and the application-role password from `GRP_DB/.env`, without displaying them. In `GRP_UI`, run `npm run web` for Expo; set `EXPO_PUBLIC_API_URL` only when the API address differs. `./start-local.ps1` remains the combined launcher and starts Uvicorn with reload. PostgreSQL/Liquibase remain in Docker, while Python and Expo run natively.
+The approved backend uses Python 3.12, uv, FastAPI, Uvicorn, Pydantic, Psycopg 3, HTTPX and LangGraph. A single application starts the REST API and a lifespan-managed asynchronous worker. PostgreSQL provides application persistence, a durable AI run queue and native LangGraph checkpoints.
 
-For controlled local citizen testing, the owner configures the MSG91 widget credentials in the ignored backend `.env`. Run `.\.venv\Scripts\python.exe scripts/prepare-local-identity.py` to check local database permissions and create only missing identity keys before enabling identity; existing credentials and keys are retained. Restart the independently running API if it has not reloaded the configuration. Do not rotate identity keys casually: existing challenges and sessions depend on them. A real OTP request can incur charges and requires explicit authorization. The browser entry point is the sign-in screen; the synthetic workflow preview is available at `/dev-demo` in development builds only. Registration expects a mobile number including its international country code. Registration does not sign the citizen in; sign-in requires a new OTP. Live provider behavior remains unverified until an authorized end-to-end test succeeds.
+```text
+Citizen / Employee / Administrator (GRP_UI)
+                    |
+          FastAPI + async worker
+                    |
+             Supervisor Agent
+              /      |      \
+          Intake  Geography  Routing Assignment
+              \      |      /
+         Shared tools and services
+                    |
+               PostgreSQL
+```
 
-Provider failures are logged to the backend's Uvicorn error stream with a random correlation ID, fixed operation and category, HTTP status when available, a coarse business status, and SQLSTATE for database failures. The logger does not include provider response text, contact details, credentials, OTPs or tokens. An `UNCERTAIN` challenge is not proof that no message was sent; check the provider's read-only reports and the authorized message limit before attempting another send.
+OpenRouter provides GPT-6 Luna for reasoning and Whisper Large V3 for transcription. MSG91 provides passwordless OTP authentication. Recordings and attachments are stored privately in the Git-ignored root `storage/` directory; PostgreSQL holds attachment metadata and storage references.
 
-The December local investigation found two uncertain registration attempts. The provider log contains a record for the same recipient and configured widget, but its timestamp could not be correlated to either attempt; the inspected SMS report contained no matching records. The original API responses were not captured, so neither delivery nor their exact failure is established. Three individually authorized empty-recipient probes returned HTTP 200 with a business rejection; the last yielded only the fixed markers `allowed,not,widget`. An empty-recipient rejection is not conclusive evidence about a valid registration. No SMS was sent by these probes. The owner reported that the widget, India SMS, CAPTCHA and invisible-OTP settings were checked. Do not retry a recipient send until the owner authorizes an appropriate limit or establishes the earlier attempts' billing/delivery status.
+Authorized synthetic recordings may be transcribed through OpenRouter using its provider-managed routing and the required privacy preferences. Real citizen content remains pending until separately approved safeguards are implemented. The transcription endpoint does not provide per-request provider pinning or fallback controls; see [BACKLOG.md](docs/BACKLOG.md) for current verification evidence.
+
+The initial milestone targets durable text/audio grievance registration, AI-derived understanding and assignment, citizen tracking and employee access. Routing uses authoritative database records rather than hardcoded issue-to-department mappings. If a valid assignment cannot be established, the grievance remains registered with a truthful unresolved outcome. Current service coverage depends on the seeded departments and employee jurisdictions in Andhra Pradesh.
+
+This is the approved design baseline, not a claim that implementation, provider verification or UI acceptance is complete. See the backlog for verified status.
+
+## Local quick start
+
+Prerequisites: Windows PowerShell, Git, Python 3.12, uv, Docker Desktop/Compose, and local credentials for PostgreSQL, MSG91 and OpenRouter as applicable.
+
+### 1. Initialize or verify GRP_DB
+
+Follow the sibling GRP_DB README for first-time database configuration, checkpoint setup prerequisites and administrator identity. From the workspace root:
+
+```powershell
+Set-Location .\GRP_DB
+.\scripts\local-db.ps1 -Action init
+.\scripts\local-db.ps1 -Action verify
+Set-Location ..\GRP_AIENGINE
+```
+
+The local database is `grp_dev` at `127.0.0.1:55435`, accessed as `grp_app`. Initialization is non-destructive; never reset a database to resolve a backend error. GRP_DB owns migrations and checkpoint schema initialization.
+
+### 2. Configure the backend
+
+From the GRP_AIENGINE root:
+
+```powershell
+uv sync --locked
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Populate missing settings in the local `.env` using [DEVELOPMENT.md](docs/DEVELOPMENT.md). Preserve existing secrets. Use the approved model configuration:
+
+```dotenv
+OPENROUTER_REASONING_MODEL=openai/gpt-6-luna
+OPENROUTER_STT_MODEL=openai/whisper-large-v3
+```
+
+`DEV_EMPLOYEE_AUTO_LOGIN` defaults to `false`. Enable it only for approved seeded employee accounts in the isolated local environment. Citizens and administrators always use normal authentication. External AI development calls are restricted to authorized synthetic content.
+
+### 3. Run the backend
+
+```powershell
+uv run uvicorn grp_app.main:app --reload
+```
+
+One command starts both the API and the background AI worker. No separate worker terminal is required. Stop with Ctrl+C. Follow the GRP_UI README to start the frontend separately.
+
+| Local resource | URL |
+|---|---|
+| API | http://127.0.0.1:8000 |
+| Swagger | http://127.0.0.1:8000/docs |
+| OpenAPI | http://127.0.0.1:8000/openapi.json |
+| Liveness | http://127.0.0.1:8000/health/live |
+| Readiness | http://127.0.0.1:8000/health/ready |
+| Worker health | http://127.0.0.1:8000/health/workers |
+
+These commands and endpoints describe the target development workflow. Confirm implementation and readiness before relying on them.
+
+## Verification
+
+```powershell
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked pytest
+```
+
+See [DEVELOPMENT.md](docs/DEVELOPMENT.md) for isolated PostgreSQL integration testing, opt-in live-provider tests, end-to-end verification and troubleshooting. Verify actual persisted ticket and assignment records, not just successful API responses. Do not treat mocked, skipped or unexecuted tests as live verification.
+
+## Documentation
+
+| Document | Purpose |
+|---|---|
+| [AGENTS.md](AGENTS.md) | Engineering instructions, scope and Git boundaries |
+| [REQUIREMENTS.md](docs/REQUIREMENTS.md) | Product behavior and acceptance criteria |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Technical design and integration contracts |
+| [DECISIONS.md](docs/DECISIONS.md) | Approved decisions and rationale |
+| [DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, development, testing and troubleshooting |
+| [BACKLOG.md](docs/BACKLOG.md) | Prioritized work and verification status |
+
+Generated API contracts belong in `contracts/openapi.json`. Consult the relevant documents and actual source before changing the application. Do not duplicate sibling repository documentation. Humans retain responsibility for authorizing material decisions, publishing changes and deployment.

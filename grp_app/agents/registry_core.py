@@ -11,10 +11,17 @@ from grp_app.tools.registry import ToolRegistry
 
 _CARD_ROOT = Path(__file__).resolve().parent
 _SUPPORTED_CAPABILITIES = {
-    "workflow_orchestration", "grievance_understanding", "issue_category_identification",
-    "location_resolution", "registered_address_fallback", "department_identification",
-    "designation_recommendation", "employee_selection", "supervisor_fallback",
-    "resolution_planning", "evidence_recommendation",
+    "workflow_orchestration",
+    "grievance_understanding",
+    "issue_category_identification",
+    "location_resolution",
+    "registered_address_fallback",
+    "department_identification",
+    "designation_recommendation",
+    "employee_selection",
+    "supervisor_fallback",
+    "resolution_planning",
+    "evidence_recommendation",
 }
 
 
@@ -46,8 +53,14 @@ class AgentImplementation(Protocol):
 
 
 class AgentToolAccess:
-    def __init__(self, agent_id: str, allowed: frozenset[str], registry: ToolRegistry,
-                 maximum: int, max_model_calls: int) -> None:
+    def __init__(
+        self,
+        agent_id: str,
+        allowed: frozenset[str],
+        registry: ToolRegistry,
+        maximum: int,
+        max_model_calls: int,
+    ) -> None:
         self.agent_id, self.allowed, self.registry = agent_id, allowed, registry
         self.maximum = maximum
         self.calls = 0
@@ -101,7 +114,10 @@ class AgentRegistry:
             raise AgentError("agent card references an unregistered tool")
         if set(card.capabilities) - _SUPPORTED_CAPABILITIES:
             raise AgentError("agent card declares an unsupported capability")
-        if card.input_schema != implementation.input_model.__name__ or card.output_schema != implementation.output_model.__name__:
+        if (
+            card.input_schema != implementation.input_model.__name__
+            or card.output_schema != implementation.output_model.__name__
+        ):
             raise AgentError("agent card schema does not match implementation")
         card_path = _CARD_ROOT / card.id / "agent_card.json"
         if not card_path.is_file():
@@ -118,7 +134,9 @@ class AgentRegistry:
             raise AgentError("agent is not registered") from None
 
     def by_capability(self, capability: str) -> tuple[AgentImplementation, ...]:
-        return tuple(agent for agent in self._agents.values() if capability in agent.card.capabilities)
+        return tuple(
+            agent for agent in self._agents.values() if capability in agent.card.capabilities
+        )
 
     def invoke(self, agent_id: str, payload: BaseModel) -> AgentExecution:
         agent = self.get(agent_id)
@@ -127,8 +145,13 @@ class AgentRegistry:
                 payload = agent.input_model.model_validate(payload.model_dump())
             except Exception:
                 raise AgentError("agent input schema validation failed") from None
-        access = AgentToolAccess(agent_id, frozenset(agent.card.allowed_tools), self.tools,
-                                 agent.card.max_tool_calls, agent.card.max_model_calls)
+        access = AgentToolAccess(
+            agent_id,
+            frozenset(agent.card.allowed_tools),
+            self.tools,
+            agent.card.max_tool_calls,
+            agent.card.max_model_calls,
+        )
         started = time.monotonic()
         try:
             output = agent.invoke(payload, access)
@@ -146,9 +169,19 @@ class AgentRegistry:
 
 
 def validate_agent_cards() -> list[str]:
-    identifiers = ["supervisor", "grievance_intake", "geography", "routing_assignment", "resolution_planning"]
-    cards = [AgentCard.model_validate_json((_CARD_ROOT / identifier / "agent_card.json").read_text(encoding="utf-8"))
-             for identifier in identifiers]
+    identifiers = [
+        "supervisor",
+        "grievance_intake",
+        "geography",
+        "routing_assignment",
+        "resolution_planning",
+    ]
+    cards = [
+        AgentCard.model_validate_json(
+            (_CARD_ROOT / identifier / "agent_card.json").read_text(encoding="utf-8")
+        )
+        for identifier in identifiers
+    ]
     if len({card.id for card in cards}) != len(cards):
         raise AgentError("duplicate agent identifier")
     for identifier, card in zip(identifiers, cards):

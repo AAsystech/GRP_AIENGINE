@@ -27,7 +27,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResponse"
+                }
               }
             }
           },
@@ -66,7 +68,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationResponse"
+                }
               }
             }
           },
@@ -105,7 +109,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/LoginChallengeResponse"
+                }
               }
             }
           },
@@ -144,7 +150,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
               }
             }
           },
@@ -277,281 +285,6 @@
         }
       }
     },
-    "/api/v1/admin/bootstrap": {
-      "post": {
-        "tags": [
-          "administration"
-        ],
-        "summary": "Bootstrap First Administrator",
-        "description": "One-time local development bootstrap for the first fully verified citizen.",
-        "operationId": "bootstrap_first_administrator_api_v1_admin_bootstrap_post",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/citizens": {
-      "post": {
-        "tags": [
-          "administration"
-        ],
-        "summary": "Admin Provision Citizen",
-        "operationId": "admin_provision_citizen_api_v1_admin_citizens_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RegistrationRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/identity/provisioned-citizen/challenges": {
-      "post": {
-        "tags": [
-          "identity"
-        ],
-        "summary": "Provisioned Citizen Challenge",
-        "operationId": "provisioned_citizen_challenge_api_v1_identity_provisioned_citizen_challenges_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LoginChallengeRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/identity/provisioned-citizen/verify": {
-      "post": {
-        "tags": [
-          "identity"
-        ],
-        "summary": "Provisioned Citizen Verify",
-        "operationId": "provisioned_citizen_verify_api_v1_identity_provisioned_citizen_verify_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LoginVerifyRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/staff/options": {
-      "get": {
-        "tags": [
-          "administration"
-        ],
-        "summary": "Admin Staff Options",
-        "operationId": "admin_staff_options_api_v1_admin_staff_options_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminStaffOptions"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/staff": {
-      "post": {
-        "tags": [
-          "administration"
-        ],
-        "summary": "Admin Provision Staff",
-        "operationId": "admin_provision_staff_api_v1_admin_staff_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StaffProvisionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/identity/staff-verification/challenges": {
-      "post": {
-        "tags": [
-          "identity"
-        ],
-        "summary": "Staff Verification Challenge",
-        "operationId": "staff_verification_challenge_api_v1_identity_staff_verification_challenges_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StaffVerificationRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/identity/staff-verification/verify": {
-      "post": {
-        "tags": [
-          "identity"
-        ],
-        "summary": "Staff Verification Complete",
-        "operationId": "staff_verification_complete_api_v1_identity_staff_verification_verify_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StaffVerificationCompleteRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/staff/dashboard": {
       "get": {
         "tags": [
@@ -613,194 +346,6 @@
         }
       }
     },
-    "/api/v1/staff/availability": {
-      "post": {
-        "tags": [
-          "staff"
-        ],
-        "summary": "Staff Set Availability",
-        "operationId": "staff_set_availability_api_v1_staff_availability_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StaffAvailabilityRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/cases/{ticket_id}/start-work": {
-      "post": {
-        "tags": [
-          "staff"
-        ],
-        "summary": "Staff Start Work",
-        "operationId": "staff_start_work_api_v1_staff_cases__ticket_id__start_work_post",
-        "parameters": [
-          {
-            "name": "ticket_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Ticket Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/cases/{ticket_id}/action-plans/{plan_id}/review": {
-      "post": {
-        "tags": [
-          "staff"
-        ],
-        "summary": "Staff Review Action Plan",
-        "operationId": "staff_review_action_plan_api_v1_staff_cases__ticket_id__action_plans__plan_id__review_post",
-        "parameters": [
-          {
-            "name": "ticket_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Ticket Id"
-            }
-          },
-          {
-            "name": "plan_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Plan Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StaffPlanReviewRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/cases/{ticket_id}/comments": {
-      "post": {
-        "tags": [
-          "staff"
-        ],
-        "summary": "Staff Add Comment",
-        "operationId": "staff_add_comment_api_v1_staff_cases__ticket_id__comments_post",
-        "parameters": [
-          {
-            "name": "ticket_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Ticket Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StaffCommentRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/identity/email/challenges": {
       "post": {
         "tags": [
@@ -813,7 +358,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResponse"
+                }
               }
             }
           }
@@ -878,127 +425,6 @@
         }
       }
     },
-    "/api/v1/ai/intake/understanding": {
-      "post": {
-        "tags": [
-          "ai"
-        ],
-        "summary": "Understand Intake",
-        "operationId": "understand_intake_api_v1_ai_intake_understanding_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AIIntakeRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AIIntakeResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/ai/intake/voice": {
-      "post": {
-        "tags": [
-          "ai"
-        ],
-        "summary": "Understand Voice Intake",
-        "operationId": "understand_voice_intake_api_v1_ai_intake_voice_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AIVoiceIntakeRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AIIntakeResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/ai/speech": {
-      "post": {
-        "tags": [
-          "ai"
-        ],
-        "summary": "Synthesize Speech",
-        "operationId": "synthesize_speech_api_v1_ai_speech_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AISpeechRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/grievances": {
       "post": {
         "tags": [
@@ -1021,7 +447,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/GrievanceSubmissionResponse"
+                }
               }
             }
           },
@@ -1087,24 +515,41 @@
         }
       }
     },
-    "/api/v1/identity/messages": {
+    "/api/v1/grievances/{ticket_id}": {
       "get": {
         "tags": [
-          "identity"
+          "grievances"
         ],
-        "summary": "List Citizen Messages",
-        "operationId": "list_citizen_messages_api_v1_identity_messages_get",
+        "summary": "Citizen Grievance Detail",
+        "operationId": "citizen_grievance_detail_api_v1_grievances__ticket_id__get",
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ticket Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CitizenMessage"
-                  },
-                  "type": "array",
-                  "title": "Response List Citizen Messages Api V1 Identity Messages Get"
+                  "$ref": "#/components/schemas/GrievanceRecord"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1174,56 +619,6 @@
         }
       }
     },
-    "/api/v1/grievances/{ticket_id}/location": {
-      "post": {
-        "tags": [
-          "grievances"
-        ],
-        "summary": "Confirm Grievance Location",
-        "operationId": "confirm_grievance_location_api_v1_grievances__ticket_id__location_post",
-        "parameters": [
-          {
-            "name": "ticket_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Ticket Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LocationConfirmationRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/grievances/{ticket_id}/attachments": {
       "post": {
         "tags": [
@@ -1257,7 +652,97 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentStoredResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/grievances/{ticket_id}/attachments/{attachment_id}": {
+      "get": {
+        "tags": [
+          "grievances"
+        ],
+        "summary": "Get Grievance Attachment",
+        "operationId": "get_grievance_attachment_api_v1_grievances__ticket_id__attachments__attachment_id__get",
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ticket Id"
+            }
+          },
+          {
+            "name": "attachment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Attachment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized original file",
+            "content": {
+              "audio/webm": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/mpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
           },
@@ -1433,479 +918,10 @@
           }
         }
       }
-    },
-    "/api/v1/runtime/status": {
-      "get": {
-        "tags": [
-          "runtime"
-        ],
-        "summary": "Runtime Status",
-        "operationId": "runtime_status_api_v1_runtime_status_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RuntimeStatus"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/intake/preview": {
-      "post": {
-        "tags": [
-          "workflow"
-        ],
-        "summary": "Intake Preview",
-        "operationId": "intake_preview_api_v1_intake_preview_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/IntakePreview"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkflowResult"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/dev/openrouter/synthetic-smoke": {
-      "post": {
-        "tags": [
-          "development"
-        ],
-        "summary": "Openrouter Synthetic Smoke",
-        "description": "Exercise the configured provider using a fixed fictional narrative only.",
-        "operationId": "openrouter_synthetic_smoke_api_v1_dev_openrouter_synthetic_smoke_post",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/runtime/workflow": {
-      "post": {
-        "tags": [
-          "runtime"
-        ],
-        "summary": "Runtime Workflow",
-        "operationId": "runtime_workflow_api_v1_runtime_workflow_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/IntakePreview"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkflowResult"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/dev/workflow": {
-      "post": {
-        "tags": [
-          "development"
-        ],
-        "summary": "Development Workflow",
-        "operationId": "development_workflow_api_v1_dev_workflow_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/IntakePreview"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkflowResult"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
     "schemas": {
-      "AIIntakeRequest": {
-        "properties": {
-          "text": {
-            "type": "string",
-            "maxLength": 10000,
-            "minLength": 1,
-            "title": "Text"
-          },
-          "language": {
-            "type": "string",
-            "enum": [
-              "en",
-              "te"
-            ],
-            "title": "Language"
-          },
-          "external_ai_consent": {
-            "type": "boolean",
-            "title": "External Ai Consent",
-            "default": false
-          },
-          "clarification_history": {
-            "items": {
-              "$ref": "#/components/schemas/ClarificationExchange"
-            },
-            "type": "array",
-            "maxItems": 5,
-            "title": "Clarification History"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "text",
-          "language"
-        ],
-        "title": "AIIntakeRequest"
-      },
-      "AIIntakeResponse": {
-        "properties": {
-          "language": {
-            "type": "string",
-            "enum": [
-              "en",
-              "te",
-              "unknown"
-            ],
-            "title": "Language"
-          },
-          "subject": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Subject"
-          },
-          "summary": {
-            "type": "string",
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Summary"
-          },
-          "clarification_question": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Clarification Question"
-          },
-          "uncertainty": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Uncertainty"
-          },
-          "confirmed_facts": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "maxItems": 12,
-            "title": "Confirmed Facts"
-          },
-          "issue_category_id": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "exclusiveMinimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Issue Category Id"
-          },
-          "location_query": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 160
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Location Query"
-          },
-          "location_candidate_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "maxItems": 5,
-            "title": "Location Candidate Ids"
-          },
-          "priority_recommendation": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "LOW",
-                  "MEDIUM",
-                  "HIGH",
-                  "CRITICAL"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Priority Recommendation"
-          },
-          "related_ticket_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "maxItems": 5,
-            "title": "Related Ticket Ids"
-          },
-          "draft_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Draft Id"
-          },
-          "transcript": {
-            "type": "string",
-            "maxLength": 10000,
-            "title": "Transcript"
-          },
-          "location_matches": {
-            "items": {
-              "$ref": "#/components/schemas/LocationSearchResult"
-            },
-            "type": "array",
-            "maxItems": 50,
-            "title": "Location Matches"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "language",
-          "subject",
-          "summary",
-          "clarification_question",
-          "uncertainty",
-          "draft_id",
-          "transcript"
-        ],
-        "title": "AIIntakeResponse"
-      },
-      "AISpeechRequest": {
-        "properties": {
-          "text": {
-            "type": "string",
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Text"
-          },
-          "language": {
-            "type": "string",
-            "enum": [
-              "en",
-              "te"
-            ],
-            "title": "Language"
-          },
-          "external_ai_consent": {
-            "type": "boolean",
-            "title": "External Ai Consent",
-            "default": false
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "text",
-          "language"
-        ],
-        "title": "AISpeechRequest"
-      },
-      "AIVoiceIntakeRequest": {
-        "properties": {
-          "audio_base64": {
-            "type": "string",
-            "maxLength": 13400000,
-            "minLength": 8,
-            "title": "Audio Base64"
-          },
-          "audio_format": {
-            "type": "string",
-            "enum": [
-              "webm",
-              "m4a",
-              "mp4",
-              "wav",
-              "mp3"
-            ],
-            "title": "Audio Format"
-          },
-          "language": {
-            "type": "string",
-            "enum": [
-              "en",
-              "te"
-            ],
-            "title": "Language"
-          },
-          "external_ai_consent": {
-            "type": "boolean",
-            "title": "External Ai Consent",
-            "default": false
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "audio_base64",
-          "audio_format",
-          "language"
-        ],
-        "title": "AIVoiceIntakeRequest"
-      },
-      "AdminStaffOption": {
-        "properties": {
-          "option_type": {
-            "type": "string",
-            "enum": [
-              "DEPARTMENT",
-              "DESIGNATION"
-            ],
-            "title": "Option Type"
-          },
-          "option_id": {
-            "type": "integer",
-            "title": "Option Id"
-          },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          }
-        },
-        "type": "object",
-        "required": [
-          "option_type",
-          "option_id",
-          "label"
-        ],
-        "title": "AdminStaffOption"
-      },
-      "AdminStaffOptions": {
-        "properties": {
-          "departments": {
-            "items": {
-              "$ref": "#/components/schemas/AdminStaffOption"
-            },
-            "type": "array",
-            "title": "Departments"
-          },
-          "designations": {
-            "items": {
-              "$ref": "#/components/schemas/AdminStaffOption"
-            },
-            "type": "array",
-            "title": "Designations"
-          }
-        },
-        "type": "object",
-        "required": [
-          "departments",
-          "designations"
-        ],
-        "title": "AdminStaffOptions"
-      },
       "ApplicationAccess": {
         "properties": {
           "roles": {
@@ -2003,57 +1019,38 @@
         ],
         "title": "AttachmentRequest"
       },
-      "CitizenMessage": {
+      "AttachmentStoredResponse": {
         "properties": {
-          "ticket_id": {
+          "status": {
+            "type": "string",
+            "const": "stored",
+            "title": "Status"
+          },
+          "attachment_id": {
             "type": "integer",
-            "title": "Ticket Id"
-          },
-          "ticket_number": {
-            "type": "string",
-            "title": "Ticket Number"
-          },
-          "comment_text": {
-            "type": "string",
-            "title": "Comment Text"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
+            "title": "Attachment Id"
           }
         },
         "type": "object",
         "required": [
-          "ticket_id",
-          "ticket_number",
-          "comment_text",
-          "created_at"
+          "status",
+          "attachment_id"
         ],
-        "title": "CitizenMessage"
+        "title": "AttachmentStoredResponse"
       },
-      "ClarificationExchange": {
+      "ChallengeResponse": {
         "properties": {
-          "question": {
+          "challenge_id": {
             "type": "string",
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Question"
-          },
-          "answer": {
-            "type": "string",
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Answer"
+            "format": "uuid",
+            "title": "Challenge Id"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
-          "question",
-          "answer"
+          "challenge_id"
         ],
-        "title": "ClarificationExchange"
+        "title": "ChallengeResponse"
       },
       "CountryOption": {
         "properties": {
@@ -2143,7 +1140,14 @@
             "title": "Ticket Number"
           },
           "title": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Title"
           },
           "current_status": {
@@ -2156,7 +1160,14 @@
             "title": "Created At"
           },
           "description": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Description"
           },
           "language_code": {
@@ -2186,7 +1197,14 @@
             "title": "Incident Area Id"
           },
           "area_label": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Area Label"
           },
           "summary": {
@@ -2268,10 +1286,22 @@
           },
           "status_history": {
             "items": {
+              "additionalProperties": true,
               "type": "object"
             },
             "type": "array",
             "title": "Status History"
+          },
+          "processing_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Processing Status"
           }
         },
         "type": "object",
@@ -2287,6 +1317,58 @@
           "area_label"
         ],
         "title": "GrievanceRecord"
+      },
+      "GrievanceSubmissionResponse": {
+        "properties": {
+          "ticket_id": {
+            "type": "integer",
+            "title": "Ticket Id"
+          },
+          "ticket_number": {
+            "type": "string",
+            "title": "Ticket Number"
+          },
+          "created": {
+            "type": "boolean",
+            "title": "Created"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "routing_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Routing State"
+          },
+          "attachment_stored": {
+            "type": "boolean",
+            "title": "Attachment Stored"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket_id",
+          "ticket_number",
+          "created",
+          "status",
+          "routing_state",
+          "attachment_stored"
+        ],
+        "title": "GrievanceSubmissionResponse"
       },
       "GrievanceSubmitRequest": {
         "properties": {
@@ -2467,30 +1549,6 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
-      "IntakePreview": {
-        "properties": {
-          "text": {
-            "type": "string",
-            "maxLength": 5000,
-            "minLength": 3,
-            "title": "Text"
-          },
-          "language": {
-            "type": "string",
-            "enum": [
-              "en",
-              "te"
-            ],
-            "title": "Language"
-          }
-        },
-        "type": "object",
-        "required": [
-          "text",
-          "language"
-        ],
-        "title": "IntakePreview"
-      },
       "LanguageUpdate": {
         "properties": {
           "language": {
@@ -2507,20 +1565,6 @@
           "language"
         ],
         "title": "LanguageUpdate"
-      },
-      "LocationConfirmationRequest": {
-        "properties": {
-          "area_id": {
-            "type": "integer",
-            "exclusiveMinimum": 0.0,
-            "title": "Area Id"
-          }
-        },
-        "type": "object",
-        "required": [
-          "area_id"
-        ],
-        "title": "LocationConfirmationRequest"
       },
       "LocationSearchResult": {
         "properties": {
@@ -2593,6 +1637,72 @@
           "contact"
         ],
         "title": "LoginChallengeRequest"
+      },
+      "LoginChallengeResponse": {
+        "properties": {
+          "challenge_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Challenge Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "authenticated"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "landing": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "officer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landing"
+          }
+        },
+        "type": "object",
+        "title": "LoginChallengeResponse"
+      },
+      "LoginResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "authenticated",
+            "title": "Status"
+          },
+          "landing": {
+            "type": "string",
+            "enum": [
+              "citizen",
+              "officer",
+              "administrator"
+            ],
+            "title": "Landing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "landing"
+        ],
+        "title": "LoginResponse"
       },
       "LoginVerifyRequest": {
         "properties": {
@@ -2735,8 +1845,15 @@
             "title": "Local Body Area Id"
           },
           "city_area_id": {
-            "type": "integer",
-            "exclusiveMinimum": 0.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "City Area Id"
           },
           "address_line1": {
@@ -2784,11 +1901,30 @@
           "district_area_id",
           "sub_district_area_id",
           "local_body_area_id",
-          "city_area_id",
           "address_line1",
           "postal_code"
         ],
         "title": "RegistrationRequest"
+      },
+      "RegistrationResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "registered",
+            "title": "Status"
+          },
+          "next_step": {
+            "type": "string",
+            "const": "sign_in",
+            "title": "Next Step"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "next_step"
+        ],
+        "title": "RegistrationResponse"
       },
       "RegistrationVerifyRequest": {
         "properties": {
@@ -2815,124 +1951,42 @@
         ],
         "title": "RegistrationVerifyRequest"
       },
-      "RuntimeStatus": {
-        "properties": {
-          "api": {
-            "type": "string",
-            "const": "ready",
-            "title": "Api"
-          },
-          "database": {
-            "type": "string",
-            "enum": [
-              "ready",
-              "unavailable"
-            ],
-            "title": "Database"
-          },
-          "liquibase": {
-            "type": "string",
-            "enum": [
-              "tracking",
-              "unavailable"
-            ],
-            "title": "Liquibase"
-          },
-          "workflow": {
-            "type": "string",
-            "enum": [
-              "ready",
-              "unavailable"
-            ],
-            "title": "Workflow"
-          },
-          "provider": {
-            "type": "string",
-            "enum": [
-              "deterministic-mock",
-              "openrouter"
-            ],
-            "title": "Provider"
-          },
-          "content_ai": {
-            "type": "string",
-            "enum": [
-              "ready",
-              "synthetic_only",
-              "approval_pending",
-              "unavailable"
-            ],
-            "title": "Content Ai"
-          }
-        },
-        "type": "object",
-        "required": [
-          "api",
-          "database",
-          "liquibase",
-          "workflow",
-          "provider",
-          "content_ai"
-        ],
-        "title": "RuntimeStatus"
-      },
-      "StaffAvailabilityRequest": {
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "AVAILABLE",
-              "UNAVAILABLE"
-            ],
-            "title": "Status"
-          }
-        },
-        "type": "object",
-        "required": [
-          "status"
-        ],
-        "title": "StaffAvailabilityRequest"
-      },
-      "StaffCommentRequest": {
-        "properties": {
-          "comment_text": {
-            "type": "string",
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Comment Text"
-          },
-          "visibility": {
-            "type": "string",
-            "enum": [
-              "PUBLIC",
-              "INTERNAL"
-            ],
-            "title": "Visibility",
-            "default": "PUBLIC"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "comment_text"
-        ],
-        "title": "StaffCommentRequest"
-      },
       "StaffDashboard": {
         "properties": {
           "first_name": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "First Name"
           },
           "last_name": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Last Name"
           },
           "preferred_language": {
-            "type": "string",
-            "enum": [
-              "en",
-              "te"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "te"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
             "title": "Preferred Language"
           },
@@ -2999,148 +2053,6 @@
         ],
         "title": "StaffDashboard"
       },
-      "StaffPlanAction": {
-        "properties": {
-          "description": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Description"
-          },
-          "evidence_to_collect": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "maxItems": 5,
-            "title": "Evidence To Collect"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "description"
-        ],
-        "title": "StaffPlanAction"
-      },
-      "StaffPlanReviewRequest": {
-        "properties": {
-          "decision": {
-            "type": "string",
-            "enum": [
-              "APPROVE",
-              "REJECT",
-              "MODIFY"
-            ],
-            "title": "Decision"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
-          "actions": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/StaffPlanAction"
-                },
-                "type": "array",
-                "maxItems": 8,
-                "minItems": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Actions"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "decision"
-        ],
-        "title": "StaffPlanReviewRequest"
-      },
-      "StaffProvisionRequest": {
-        "properties": {
-          "first_name": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "First Name"
-          },
-          "last_name": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Last Name"
-          },
-          "mobile": {
-            "type": "string",
-            "title": "Mobile"
-          },
-          "official_email": {
-            "type": "string",
-            "title": "Official Email"
-          },
-          "employee_number": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Employee Number"
-          },
-          "designation_role_id": {
-            "type": "integer",
-            "exclusiveMinimum": 0.0,
-            "title": "Designation Role Id"
-          },
-          "department_id": {
-            "type": "integer",
-            "exclusiveMinimum": 0.0,
-            "title": "Department Id"
-          },
-          "application_role": {
-            "type": "string",
-            "enum": [
-              "OFFICER",
-              "SUPERVISOR"
-            ],
-            "title": "Application Role"
-          },
-          "jurisdiction_area_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "minItems": 1,
-            "title": "Jurisdiction Area Ids"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "first_name",
-          "last_name",
-          "mobile",
-          "official_email",
-          "employee_number",
-          "designation_role_id",
-          "department_id",
-          "application_role",
-          "jurisdiction_area_ids"
-        ],
-        "title": "StaffProvisionRequest"
-      },
       "StaffQueueItem": {
         "properties": {
           "ticket_id": {
@@ -3194,49 +2106,6 @@
         ],
         "title": "StaffQueueItem"
       },
-      "StaffVerificationCompleteRequest": {
-        "properties": {
-          "challenge_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Challenge Id"
-          },
-          "contact": {
-            "type": "string",
-            "maxLength": 320,
-            "minLength": 3,
-            "title": "Contact"
-          },
-          "otp": {
-            "type": "string",
-            "maxLength": 9,
-            "minLength": 4,
-            "title": "Otp"
-          }
-        },
-        "type": "object",
-        "required": [
-          "challenge_id",
-          "contact",
-          "otp"
-        ],
-        "title": "StaffVerificationCompleteRequest"
-      },
-      "StaffVerificationRequest": {
-        "properties": {
-          "contact": {
-            "type": "string",
-            "maxLength": 320,
-            "minLength": 3,
-            "title": "Contact"
-          }
-        },
-        "type": "object",
-        "required": [
-          "contact"
-        ],
-        "title": "StaffVerificationRequest"
-      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -3260,6 +2129,13 @@
           "type": {
             "type": "string",
             "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
           }
         },
         "type": "object",
@@ -3269,61 +2145,6 @@
           "type"
         ],
         "title": "ValidationError"
-      },
-      "WorkflowResult": {
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "received",
-              "needs_review"
-            ],
-            "title": "Status"
-          },
-          "official_grievance_created": {
-            "type": "boolean",
-            "const": false,
-            "title": "Official Grievance Created",
-            "default": false
-          },
-          "language": {
-            "type": "string",
-            "enum": [
-              "en",
-              "te"
-            ],
-            "title": "Language"
-          },
-          "summary": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Summary"
-          },
-          "category_hint": {
-            "type": "string",
-            "enum": [
-              "water",
-              "roads",
-              "other"
-            ],
-            "title": "Category Hint"
-          },
-          "provider": {
-            "type": "string",
-            "const": "deterministic-mock",
-            "title": "Provider"
-          }
-        },
-        "type": "object",
-        "required": [
-          "status",
-          "language",
-          "summary",
-          "category_hint",
-          "provider"
-        ],
-        "title": "WorkflowResult"
       }
     }
   }

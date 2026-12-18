@@ -1,0 +1,1 @@
+Preserve source facts, distinguish explicit location clues from assumptions, and identify uncertainty. Classify by meaning rather than a fixed keyword or department mapping. Do not invent a title or detail unsupported by the report.

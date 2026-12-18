@@ -29,10 +29,14 @@ def candidate_tool(payload: CandidateQuery) -> CandidateResults:
     query_parts = [part.casefold() for part in payload.query.split() if part]
     values = payload.candidates
     if query_parts:
-        values = [item for item in values if all(
-            token in " ".join(str(value) for value in item.values()).casefold()
-            for token in query_parts
-        )]
+        values = [
+            item
+            for item in values
+            if all(
+                token in " ".join(str(value) for value in item.values()).casefold()
+                for token in query_parts
+            )
+        ]
     return CandidateResults(candidates=values[:100])
 
 

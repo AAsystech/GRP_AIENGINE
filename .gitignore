@@ -6,6 +6,7 @@ venv/
 .env
 .env.*
 !.env.example
+/storage/
 *.pem
 *.key
 .pytest_cache/

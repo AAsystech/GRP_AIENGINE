@@ -1,0 +1,1 @@
+Explore spelling and transliteration alternatives, compare parents and children, and use registered geography to disambiguate. A named but ambiguous place remains unresolved unless evidence supports one candidate. Do not invent coordinates or boundaries.

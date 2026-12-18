@@ -39,11 +39,17 @@ class CaseProcessingRecommendation(BaseModel):
     citizen_message: str = Field(min_length=1, max_length=1000)
     officer_message: str = Field(min_length=1, max_length=1000)
     requires_human_review: bool
-    uncertainty_codes: list[Literal[
-        "NO_ELIGIBLE_OFFICER", "LOCATION_UNRESOLVED", "DEPARTMENT_UNCERTAIN",
-        "PRIORITY_UNCERTAIN", "SENSITIVE_CONTENT", "POTENTIAL_DUPLICATE",
-        "POLICY_REVIEW_REQUIRED"
-    ]] = Field(default_factory=list, max_length=7)
+    uncertainty_codes: list[
+        Literal[
+            "NO_ELIGIBLE_OFFICER",
+            "LOCATION_UNRESOLVED",
+            "DEPARTMENT_UNCERTAIN",
+            "PRIORITY_UNCERTAIN",
+            "SENSITIVE_CONTENT",
+            "POTENTIAL_DUPLICATE",
+            "POLICY_REVIEW_REQUIRED",
+        ]
+    ] = Field(default_factory=list, max_length=7)
 
 
 class SpeechResult(BaseModel):

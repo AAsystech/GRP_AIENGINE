@@ -3,7 +3,6 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $PSNativeCommandUseErrorActionPreference = $false
 $workspace = Split-Path -Parent $root
-$dbRoot = Join-Path $workspace 'GRP_DB'
 $uiRoot = Join-Path $workspace 'GRP_UI'
 $temp = Join-Path $root '.tmp'
 New-Item -ItemType Directory -Force -Path $temp | Out-Null
@@ -32,20 +31,15 @@ function Wait-Http([string]$url, [int]$seconds) {
   return $false
 }
 if ($ApiPort -lt 1 -or $ApiPort -gt 65535 -or $WebPort -lt 1 -or $WebPort -gt 65535) { throw 'API and web ports must be in the range 1..65535.' }
-foreach ($tool in @('uv','node','npm','docker')) { if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "Required tool not found: $tool" } }
+foreach ($tool in @('uv')) { if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "Required tool not found: $tool" } }
+if (-not $SkipWeb) {
+  foreach ($tool in @('node','npm')) { if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "Required tool not found: $tool" } }
+}
 $python = Join-Path $root '.venv/Scripts/python.exe'
 if (-not (Test-Path -LiteralPath $python)) { throw 'Create the Python environment first with: uv sync --frozen --extra dev' }
-if (-not (Test-Path (Join-Path $uiRoot 'node_modules/expo/bin/cli'))) { throw 'Install UI dependencies first with npm ci in GRP_UI.' }
+if (-not $SkipWeb -and -not (Test-Path (Join-Path $uiRoot 'node_modules/expo/bin/cli'))) { throw 'Install UI dependencies first with npm ci in GRP_UI.' }
 Import-DotEnv (Join-Path $root '.env')
-Import-DotEnv (Join-Path $dbRoot '.env')
-if ($env:POSTGRES_HOST_PORT -notmatch '^\d+$' -or [int]$env:POSTGRES_HOST_PORT -lt 1 -or [int]$env:POSTGRES_HOST_PORT -gt 65535) { throw 'POSTGRES_HOST_PORT must be a valid TCP port in GRP_DB/.env.' }
-if (-not $env:POSTGRES_DB) { $env:POSTGRES_DB = 'grp_dev' }
-$env:APP_ENV = 'development'
 $env:CORS_ALLOWED_ORIGINS = "http://localhost:$WebPort,http://127.0.0.1:$WebPort,http://localhost:8082,http://127.0.0.1:8082,http://localhost:19006"
-$encodedPassword = [uri]::EscapeDataString($env:APP_DB_PASSWORD)
-$env:DATABASE_URL = "postgresql+psycopg://grp_app:${encodedPassword}@127.0.0.1:$($env:POSTGRES_HOST_PORT)/$($env:POSTGRES_DB)"
-& (Join-Path $dbRoot 'scripts/local-db.ps1') -Action migrate
-if ($LASTEXITCODE -ne 0) { throw 'Local database initialization failed.' }
 $apiServiceName = if ($ApiPort -eq 8000) { 'api' } else { "api-$ApiPort" }
 $apiExpected = "$python*grp_app.main:app*--port $ApiPort"
 $apiExisting = Get-OwnedProcess $apiServiceName $apiExpected
@@ -56,16 +50,6 @@ if ($apiExisting) {
   if (Test-PortListening $ApiPort) { throw "API port $ApiPort is occupied by an unrelated process." }
   $apiStarted = Start-Process -FilePath $python -ArgumentList @('-m','uvicorn','grp_app.main:app','--host','127.0.0.1','--port',"$ApiPort",'--reload') -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $temp "$apiServiceName.log") -RedirectStandardError (Join-Path $temp "$apiServiceName-error.log")
   $apiStarted.Id | Set-Content -LiteralPath (Join-Path $temp "$apiServiceName.pid")
-}
-$workerStarted = $null
-$workerName = 'worker'
-$workerExpected = "$python*grp_app.workers.grievance_worker*"
-$workerExisting = Get-OwnedProcess $workerName $workerExpected
-if (-not $workerExisting) {
-  $workerStarted = Start-Process -FilePath $python -ArgumentList @('-m','grp_app.workers.grievance_worker') `
-    -WorkingDirectory $root -WindowStyle Hidden -PassThru `
-    -RedirectStandardOutput (Join-Path $temp 'worker.log') -RedirectStandardError (Join-Path $temp 'worker-error.log')
-  $workerStarted.Id | Set-Content -LiteralPath (Join-Path $temp 'worker.pid')
 }
 $webStarted = $null
 try {
@@ -87,10 +71,10 @@ try {
   if (-not (Wait-Http "http://127.0.0.1:$ApiPort/health/ready" 45)) { throw "API did not become ready. See $temp/$apiServiceName-error.log" }
   if (-not $SkipWeb -and -not (Wait-Http "http://127.0.0.1:$WebPort" 90)) { throw "Frontend did not become ready. See $temp/$webServiceName-error.log" }
 } catch {
-  foreach ($process in @($webStarted, $workerStarted, $apiStarted)) { if ($process) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } }
+  foreach ($process in @($webStarted, $apiStarted)) { if ($process) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } }
   throw
 }
-Write-Host 'Local GRP services are ready:'
+Write-Host 'Local API services are ready; inspect worker health separately:'
 if (-not $SkipWeb) { Write-Host "  Expo:      http://127.0.0.1:$WebPort" }
 Write-Host "  FastAPI:   http://127.0.0.1:$ApiPort"
 Write-Host "  Swagger:   http://127.0.0.1:$ApiPort/docs"
