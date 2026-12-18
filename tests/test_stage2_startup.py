@@ -1,7 +1,7 @@
 """The retired worker must never consume jobs outside the serving application."""
 
 import pytest
-import importlib.util
+from pathlib import Path
 from fastapi.testclient import TestClient
 
 from grp_app.main import app
@@ -9,7 +9,9 @@ from grp_app.runtime.checkpoints import CheckpointFactory
 
 
 def test_standalone_worker_entry_point_is_absent():
-    assert importlib.util.find_spec("grp_app.workers.grievance_worker") is None
+    root = Path(__file__).resolve().parents[1] / "grp_app" / "workers"
+    assert not (root / "grievance_worker.py").exists()
+    assert not (root / "__init__.py").exists()
 
 
 def test_serving_lifespan_provides_checkpoint_factory():
