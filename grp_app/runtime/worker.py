@@ -11,7 +11,7 @@ from psycopg_pool import PoolTimeout
 
 from grp_app.db.repositories import ai_runs
 from grp_app.providers.openrouter import ProviderFailure, ProviderTransient
-from grp_app.workers.checkpoints import CheckpointOwnershipLost
+from grp_app.runtime.checkpoints import CheckpointOwnershipLost
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -62,8 +62,7 @@ class IntegratedWorker:
                 await asyncio.sleep(2)
                 continue
             try:
-                # The selector must authorize the exact run before any claim;
-                # client-provided consent or unverified metadata is insufficient.
+                # Select only persisted, consented and owner-bound runs before claiming.
                 run_id = await self.candidate_selector()
                 if run_id is None:
                     self.last_poll = time.monotonic()

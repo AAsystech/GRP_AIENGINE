@@ -12,7 +12,6 @@ from uuid import UUID, uuid4
 import psycopg
 from fastapi.testclient import TestClient
 from psycopg.rows import dict_row
-from psycopg.types.json import Jsonb
 
 from grp_app.config import AppConfig
 from grp_app.identity_contracts import new_session_token, session_digest
@@ -25,7 +24,6 @@ from grp_app.providers.openrouter import (
     SYNTHETIC_TELUGU_ROAD_NO_LOCATION_SHA256,
     SYNTHETIC_TELUGU_ROAD_GENERIC_SHA256,
     SYNTHETIC_TEXT,
-    SyntheticFixturePolicy,
 )
 
 
@@ -39,6 +37,7 @@ def main(
     missing_location: bool = False,
     road: bool = False,
     case: str | None = None,
+    unlisted: bool = False,
 ):
     config = AppConfig()
     label = "audio" if audio_path else "Telugu text" if telugu else "text"
@@ -141,7 +140,11 @@ def main(
                     audio_base64=base64.b64encode(audio).decode("ascii"), audio_format=audio_format
                 )
             else:
-                payload["description"] = SYNTHETIC_TEXT[fixture]
+                payload["description"] = (
+                    "A fictional resident reports a damaged street light on a public road in Guntur district."
+                    if unlisted
+                    else SYNTHETIC_TEXT[fixture]
+                )
             response = client.post("/api/v1/grievances", json=payload)
             if response.status_code != 200 or not response.json().get("created"):
                 print(
@@ -150,37 +153,6 @@ def main(
                 )
                 return 1
             ticket_id = response.json()["ticket_id"]
-            with psycopg.connect(config.psycopg_database_url, row_factory=dict_row) as conn:
-                with conn.transaction():
-                    cur = conn.execute(
-                        """SELECT run_id FROM grp.ai_runs WHERE ticket_id=%s AND initiated_by_user_id=%s
-                           AND status='PENDING' FOR UPDATE""",
-                        (ticket_id, user_id),
-                    )
-                    row = cur.fetchone()
-                    if not row:
-                        print(f"Synthetic {label} smoke: pending run unavailable", flush=True)
-                        return 1
-                    policy = SyntheticFixturePolicy(
-                        base64.b64decode(
-                            config.identity_binding_hmac_key.get_secret_value(), altchars=b"-_"
-                        )
-                    )
-                    signature = policy.issue_marker(row["run_id"], ticket_id, user_id, fixture)
-                    conn.execute(
-                        "UPDATE grp.ai_runs SET input_data=%s WHERE run_id=%s",
-                        (
-                            Jsonb(
-                                {
-                                    "synthetic_fixture": {
-                                        "fixture_id": fixture,
-                                        "signature": signature,
-                                    }
-                                }
-                            ),
-                            row["run_id"],
-                        ),
-                    )
             print(f"Synthetic {label} smoke: ticket {ticket_id} registered; processing", flush=True)
             deadline = time.monotonic() + 300
             while time.monotonic() < deadline:
@@ -254,6 +226,7 @@ if __name__ == "__main__":
         parser.add_argument("--telugu-location", action="store_true")
         parser.add_argument("--missing-location", action="store_true")
         parser.add_argument("--road", action="store_true")
+        parser.add_argument("--unlisted", action="store_true")
         parser.add_argument(
             "--case",
             choices=[
@@ -277,6 +250,7 @@ if __name__ == "__main__":
                     args.missing_location,
                     args.road,
                     args.case,
+                    args.unlisted,
                 )
             )
             > 1
@@ -293,6 +267,7 @@ if __name__ == "__main__":
                 args.missing_location,
                 args.road,
                 args.case,
+                args.unlisted,
             )
         )
     except Exception:

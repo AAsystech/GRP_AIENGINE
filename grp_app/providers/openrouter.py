@@ -9,7 +9,6 @@ import logging
 import math
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -258,6 +257,120 @@ class SyntheticFixturePolicy:
             self._finding_signature(context, finding.agent, finding.content, finding.evidence),
         ):
             raise PrivacyDenied("External content is not authorized")
+
+
+class EvidencePolicy:
+    """Run-bound transcript and agent-finding integrity."""
+
+    def __init__(self, binding_key: bytes):
+        if len(binding_key) != 32:
+            raise ValueError("Invalid content-authorization key")
+        self._key = hmac.digest(binding_key, b"grp-synthetic-authorization-v1", hashlib.sha256)
+
+    def _transcript_signature(
+        self, context: SyntheticContext, audio: bytes, transcript: str
+    ) -> str:
+        self.assert_audio_allowed(context, audio)
+        return self._expected_transcript_signature(context, transcript)
+
+    def verify_transcript(self, context: SyntheticContext) -> None:
+        if (
+            not isinstance(context.transcript, str)
+            or not isinstance(context.transcript_signature, str)
+            or not hmac.compare_digest(
+                context.transcript_signature,
+                self._expected_transcript_signature(context, context.transcript),
+            )
+        ):
+            raise PrivacyDenied("External content is not authorized")
+
+    def _finding_signature(
+        self, context: SyntheticContext, agent: str, content: str, evidence=None
+    ) -> str:
+        self._check(context)
+        if (
+            agent not in {"supervisor", "grievance_intake", "geography", "routing_assignment"}
+            or len(content) > 32000
+        ):
+            raise PrivacyDenied("External content is not authorized")
+        evidence_json = json.dumps(evidence or {}, sort_keys=True, separators=(",", ":"))
+        if len(evidence_json) > 16000:
+            raise PrivacyDenied("External content is not authorized")
+        raw = (
+            f"{context.run_id}:{context.ticket_id}:{context.user_id}:{agent}:".encode()
+            + content.encode("utf-8")
+            + b"\0"
+            + evidence_json.encode("utf-8")
+        )
+        if context.transcript is not None:
+            self.verify_transcript(context)
+            raw += b"\0audio:" + context.transcript_signature.encode("ascii")
+        return hmac.digest(self._key, b"finding-v1\0" + raw, hashlib.sha256).hex()
+
+    def verify_finding(self, context: SyntheticContext, finding: "CertifiedFinding") -> None:
+        if not isinstance(finding, CertifiedFinding) or not hmac.compare_digest(
+            finding.signature,
+            self._finding_signature(context, finding.agent, finding.content, finding.evidence),
+        ):
+            raise PrivacyDenied("External content is not authorized")
+
+
+@dataclass(frozen=True)
+class GrievanceContext:
+    """Run-scoped content obtained only from a consented database record."""
+
+    run_id: UUID
+    ticket_id: int
+    user_id: int
+    source_text: str = field(repr=False)
+    audio_digest: str | None = field(default=None, repr=False)
+    transcript: str | None = field(default=None, repr=False)
+    transcript_signature: str | None = field(default=None, repr=False)
+
+
+class GrievancePolicy(EvidencePolicy):
+    """Preserve run and evidence integrity without restricting grievance content."""
+
+    def _check(self, context: GrievanceContext) -> None:
+        if (
+            not isinstance(context, GrievanceContext)
+            or not isinstance(context.run_id, UUID)
+            or type(context.ticket_id) is not int
+            or type(context.user_id) is not int
+            or context.ticket_id <= 0
+            or context.user_id <= 0
+            or not isinstance(context.source_text, str)
+            or len(context.source_text) > 10000
+        ):
+            raise PrivacyDenied("External content is not authorized")
+
+    def assert_text_allowed(self, context: GrievanceContext, messages: list[dict]) -> None:
+        self._check(context)
+        if not messages or not (context.source_text or context.transcript):
+            raise PrivacyDenied("External content is not authorized")
+
+    def assert_audio_allowed(self, context: GrievanceContext, audio: bytes) -> None:
+        self._check(context)
+        if (
+            not isinstance(audio, bytes)
+            or not audio
+            or not context.audio_digest
+            or not hmac.compare_digest(hashlib.sha256(audio).hexdigest(), context.audio_digest)
+        ):
+            raise PrivacyDenied("External audio is not authorized")
+
+    def _expected_transcript_signature(self, context: GrievanceContext, transcript: str) -> str:
+        self._check(context)
+        if not context.audio_digest or not re.fullmatch(r"[0-9a-f]{64}", context.audio_digest):
+            raise PrivacyDenied("External content is not authorized")
+        if not isinstance(transcript, str) or not transcript or len(transcript) > 10000:
+            raise PrivacyDenied("External content is not authorized")
+        raw = (
+            f"{context.run_id}:{context.ticket_id}:{context.user_id}:".encode()
+            + bytes.fromhex(context.audio_digest)
+            + transcript.encode("utf-8")
+        )
+        return hmac.digest(self._key, b"grievance-transcript-v1\0" + raw, hashlib.sha256).hex()
 
 
 @dataclass(frozen=True)
@@ -529,229 +642,6 @@ class AsyncOpenRouter:
             cost,
         )
 
-    async def investigate(
-        self,
-        context: SyntheticContext,
-        agent: str,
-        tools,
-        prior: list[CertifiedFinding],
-        budget: CallBudget,
-        output_type: type[BaseModel],
-    ) -> tuple[CertifiedFinding, ProviderResult]:
-        """Build a bounded conversation solely from certified results and scoped tools."""
-        from grp_app.tools.registry import AgentTools, ToolDenied
-        from grp_app.db.repositories.discovery import synthetic_context_is_current
-
-        if not isinstance(self.policy, SyntheticFixturePolicy):
-            raise PrivacyDenied("External content is not authorized")
-        self.policy._check(context)
-        if context.transcript is not None:
-            self.policy.verify_transcript(context)
-        elif context.transcript_signature is not None:
-            raise PrivacyDenied("External content is not authorized")
-        if (
-            type(tools) is not AgentTools
-            or tools.agent != agent
-            or tools.context.run_id != context.run_id
-            or tools.context.ticket_id != context.ticket_id
-            or agent not in {"supervisor", "grievance_intake", "geography", "routing_assignment"}
-            or len(prior) > 10
-        ):
-            raise PrivacyDenied("External content is not authorized")
-        async with tools.pool.connection() as conn:
-            if not await synthetic_context_is_current(conn, tools.context, context):
-                raise PrivacyDenied("External content is not authorized")
-        previous = []
-        for finding in prior:
-            self.policy.verify_finding(context, finding)
-            try:
-                previous.append({"agent": finding.agent, "result": json.loads(finding.content)})
-            except (ValueError, TypeError):
-                raise PrivacyDenied("External content is not authorized") from None
-        prompt_path = (
-            Path(__file__).resolve().parents[1] / "agents" / agent / "prompts" / "system.md"
-        )
-        prompt = prompt_path.read_text(encoding="utf-8")
-        skills = {
-            "supervisor": "orchestration",
-            "grievance_intake": "understanding",
-            "geography": "investigation",
-            "routing_assignment": "selection",
-        }
-        skill = (prompt_path.parent.parent / "skills" / (skills[agent] + ".md")).read_text(
-            encoding="utf-8"
-        )
-        prompt = prompt + "\n" + skill
-        if not prompt or len(prompt) > 12000:
-            raise ProviderFailure("Agent instructions are unavailable")
-        messages = [
-            {"role": "system", "content": prompt},
-            {"role": "user", "content": context.transcript or context.source_text},
-        ]
-        if previous:
-            messages.append(
-                {
-                    "role": "user",
-                    "content": json.dumps({"prior_findings": previous}, ensure_ascii=False),
-                }
-            )
-        definitions = tools.definitions()
-
-        class InvocationBudget:
-            def __init__(self):
-                self.calls = 0
-
-            async def consume(self):
-                self.calls += 1
-                if self.calls > 10:
-                    raise ProviderFailure("Agent model-call limit exceeded")
-                await budget.consume()
-
-        local_budget = InvocationBudget()
-        responses = []
-        corrections = 0
-        force_final = False
-        observed = {"locations": set(), "departments": set(), "employees": set()}
-
-        def record_identifiers(name, value):
-            if isinstance(value, list):
-                for item in value:
-                    record_identifiers(name, item)
-            elif isinstance(value, dict):
-                for key, item in value.items():
-                    if type(item) is int and item > 0:
-                        if agent == "geography" and key == "org_unit_id":
-                            observed["locations"].add(item)
-                        if (
-                            agent == "routing_assignment"
-                            and key == "department_id"
-                            and name in {"list_departments", "get_department_details"}
-                        ):
-                            observed["departments"].add(item)
-                        if (
-                            agent == "routing_assignment"
-                            and key == "user_id"
-                            and name
-                            in {
-                                "search_employees",
-                                "get_employee_details",
-                                "get_employee_jurisdiction",
-                            }
-                        ):
-                            observed["employees"].add(item)
-                    if isinstance(item, (list, dict)):
-                        record_identifiers(name, item)
-
-        while True:
-            final_call = local_budget.calls >= 9 or force_final
-            if final_call:
-                messages.append(
-                    {
-                        "role": "system",
-                        "content": "This is the final model call for this investigation. Return the requested schema using only evidence already obtained; if evidence is insufficient, report an unresolved outcome.",
-                    }
-                )
-            try:
-                result = await self._reason(
-                    messages,
-                    local_budget,
-                    output_type=output_type,
-                    tools=None if final_call else (definitions or None),
-                )
-            except ProviderFailure as exc:
-                if (
-                    str(exc) != "AI provider returned an invalid response"
-                    or corrections >= 2
-                    or local_budget.calls >= 10
-                ):
-                    raise
-                corrections += 1
-                messages.append(
-                    {
-                        "role": "system",
-                        "content": "The previous response did not match the requested schema or tool interface. Correct it using only established evidence.",
-                    }
-                )
-                continue
-            responses.append(result)
-            if result.output is not None:
-                content = result.output.model_dump_json()
-                evidence = {key: sorted(values) for key, values in observed.items()}
-                signature = self.policy._finding_signature(context, agent, content, evidence)
-
-                def total(name):
-                    values = [getattr(item, name) for item in responses]
-                    return (
-                        sum(values)
-                        if local_budget.calls == len(responses)
-                        and all(value is not None for value in values)
-                        else None
-                    )
-
-                models = {item.model for item in responses}
-                providers = {item.provider for item in responses}
-                combined = ProviderResult(
-                    result.output,
-                    (),
-                    next(iter(models)) if len(models) == 1 else None,
-                    next(iter(providers)) if len(providers) == 1 else None,
-                    total("input_tokens"),
-                    total("output_tokens"),
-                    total("cost"),
-                )
-                return CertifiedFinding(agent, content, signature, evidence), combined
-            calls = result.tool_calls
-            if not calls:
-                raise ProviderFailure("AI provider returned an invalid response")
-            messages.append(
-                {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [
-                        {
-                            "id": call.call_id,
-                            "type": "function",
-                            "function": {
-                                "name": call.name,
-                                "arguments": json.dumps(call.arguments, ensure_ascii=False),
-                            },
-                        }
-                        for call in calls
-                    ],
-                }
-            )
-            for call in calls:
-                try:
-                    value = await tools.invoke(call.name, call.arguments)
-                except (ToolDenied, ValueError) as exc:
-                    categories = {
-                        "Tool-call limit exceeded": "limit",
-                        "Tool access is not permitted": "permission",
-                        "Invalid tool arguments": "arguments",
-                        "Run ownership is unavailable": "lease",
-                        "Tool result exceeds the permitted size": "size",
-                    }
-                    category = categories.get(str(exc), "rejected")
-                    logger.warning(
-                        "agent_tool agent=%s tool=%s category=%s",
-                        agent,
-                        call.name,
-                        category,
-                    )
-                    if category in {"permission", "lease"}:
-                        raise ProviderFailure("Agent tool request was rejected") from None
-                    if category == "limit":
-                        force_final = True
-                    value = {"error": "Tool request could not be used; adjust the investigation."}
-                record_identifiers(call.name, value)
-                messages.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": call.call_id,
-                        "content": json.dumps(value, ensure_ascii=False, default=str),
-                    }
-                )
-
     async def _transcription_metadata(
         self, generation_id: str | None
     ) -> tuple[str | None, str | None]:
@@ -843,7 +733,7 @@ class AsyncOpenRouter:
             raise ProviderFailure("AI provider returned an unexpected model")
         signature = (
             self.policy._transcript_signature(context, audio, transcript.strip())
-            if isinstance(self.policy, SyntheticFixturePolicy)
+            if isinstance(self.policy, (SyntheticFixturePolicy, EvidencePolicy))
             else None
         )
         return TranscriptionResult(

@@ -2,6 +2,8 @@
 
 from pydantic import BaseModel, ConfigDict
 
+from grp_app.agents.investigation import AgentInvestigator
+
 
 class AgentOutput(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
@@ -18,7 +20,7 @@ class Agent:
         self.provider, self.tools = provider, tools
 
     async def invoke(self, context, scope, prior, budget):
-        return await self.provider.investigate(
+        return await AgentInvestigator(self.provider).investigate(
             context,
             self.name,
             self.tools.for_agent(self.name, scope, self.max_tool_calls),

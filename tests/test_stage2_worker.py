@@ -8,13 +8,13 @@ import pytest
 from grp_app.db.repositories.ai_runs import ClaimedRun
 from grp_app.providers.openrouter import ProviderFailure, ProviderTransient
 from grp_app.tools.registry import ToolContext
-from grp_app.workers.runtime import IntegratedWorker
+from grp_app.runtime.worker import IntegratedWorker
 
 
 def test_worker_cannot_claim_without_executor_and_authorized_selector(monkeypatch):
     async def exercise():
         claim = AsyncMock(side_effect=AssertionError("must not claim"))
-        monkeypatch.setattr("grp_app.workers.runtime.ai_runs.claim", claim)
+        monkeypatch.setattr("grp_app.runtime.worker.ai_runs.claim", claim)
         worker = IntegratedWorker(None, None, executor=AsyncMock(), candidate_selector=None)
         worker.start()
         await asyncio.sleep(0)
@@ -41,9 +41,9 @@ def test_executor_return_alone_cannot_complete_a_run(monkeypatch):
 
         finish = AsyncMock(return_value=True)
         monkeypatch.setattr(
-            "grp_app.workers.runtime.ai_runs.is_completed", AsyncMock(return_value=False)
+            "grp_app.runtime.worker.ai_runs.is_completed", AsyncMock(return_value=False)
         )
-        monkeypatch.setattr("grp_app.workers.runtime.ai_runs.finish", finish)
+        monkeypatch.setattr("grp_app.runtime.worker.ai_runs.finish", finish)
         executor = AsyncMock(return_value="completed")
         worker = IntegratedWorker(None, Checkpoints(), executor=executor)
         run = ClaimedRun(ToolContext(uuid4(), 1, "test", uuid4()), 1)
@@ -67,7 +67,7 @@ def test_worker_distinguishes_retryable_and_terminal_provider_failures(
                 yield object()
 
         finish = AsyncMock(return_value=True)
-        monkeypatch.setattr("grp_app.workers.runtime.ai_runs.finish", finish)
+        monkeypatch.setattr("grp_app.runtime.worker.ai_runs.finish", finish)
         worker = IntegratedWorker(None, Checkpoints(), executor=AsyncMock(side_effect=failure))
         run = ClaimedRun(ToolContext(uuid4(), 1, "test", uuid4()), 1)
         await worker._execute(run)

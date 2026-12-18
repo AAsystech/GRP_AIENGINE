@@ -1,5 +1,5 @@
 import asyncio
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
@@ -42,12 +42,15 @@ def test_registry_contains_only_approved_independent_agents():
 def test_agent_invocation_uses_its_own_scoped_tools_and_schema(agent, schema, required, forbidden):
     async def exercise():
         provider = AsyncMock()
-        provider.investigate.return_value = ("finding", "metadata")
         registry = Stage2Registry(provider, ControlledTools(None))
         scope = ToolContext(uuid4(), 1, "synthetic", uuid4())
-        result = await registry.invoke(agent, "context", scope, [], "budget")
+        with patch(
+            "grp_app.agents.base.AgentInvestigator.investigate", new_callable=AsyncMock
+        ) as investigate:
+            investigate.return_value = ("finding", "metadata")
+            result = await registry.invoke(agent, "context", scope, [], "budget")
         assert result == ("finding", "metadata")
-        args = provider.investigate.await_args.args
+        args = investigate.await_args.args
         assert args[1] == agent and args[2].context == scope
         assert required <= args[2].names() and not forbidden.intersection(args[2].names())
         assert args[-1].__name__ == schema

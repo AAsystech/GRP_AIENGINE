@@ -68,9 +68,9 @@ This register records the current approved design baseline for GRP_AIENGINE. It 
 
 **Decision:** OpenRouter is the sole AI model provider. Start all four agents with `openai/gpt-6-luna`; use `openai/whisper-large-v3` for transcription inside Intake. Share one async provider layer. Native tool calling, schema-validated outputs and bounded model/tool budgets. Model choice remains configurable; do not introduce automatic fallback.
 
-**Approved correction, 2026-12-18:** Automatic model switching and reasoning-provider fallback remain prohibited. OpenRouter-managed inference-provider routing is permitted for authorized synthetic transcription in local development because its transcription endpoint does not apply per-request provider pinning or fallback controls. Zero-data-retention and denied-data-collection requirements remain in force; actual transcription model provenance must be checked where metadata is available, reported mismatches must be rejected, and real citizen content remains blocked without separate approval.
+**Owner-approved amendment:** Ordinary citizen text and audio may be processed through OpenRouter with applicable submission consent. Automatic model switching and reasoning-provider fallback remain prohibited. OpenRouter-managed transcription provider routing is allowed, without a claim of transcription provider pinning; zero-data-retention, denied data collection, and model-mismatch rejection remain required.
 
-**Rationale:** Minimize integration and model-configuration complexity and allow measured model evaluation. Actual Telugu accuracy, routing accuracy, endpoint access, pricing/usage and provider compatibility require synthetic tests. Preserve applicable zero-data-retention, no-collection, required-parameter and restricted provider routing. Real citizen content requires applicable consent and separately recorded authorization; permitted synthetic testing is not production approval. Fail safely when privacy or provider compatibility cannot be established.
+**Rationale:** Minimize integration and model-configuration complexity. Verify provider behavior and language accuracy using synthetic development inputs, minimize transmitted data and fail safely when consent or privacy requirements are unavailable.
 
 ## D-12 — Independent specialist agents
 

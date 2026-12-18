@@ -93,3 +93,27 @@ class SyntheticRunSelector:
                 continue
             return row["run_id"]
         return None
+
+
+class GrievanceRunSelector:
+    """Select consented, owner-bound runs without inspecting citizen content."""
+
+    def __init__(self, pool):
+        self.pool = pool
+
+    async def __call__(self, *, only_run_id: UUID | None = None) -> UUID | None:
+        async with self.pool.connection() as conn:
+            cursor = await conn.execute(
+                """SELECT r.run_id FROM grp.ai_runs r
+                   JOIN grp.tickets t ON t.ticket_id=r.ticket_id
+                   WHERE r.workflow_name='grievance' AND t.input_mode IN ('TEXT','VOICE')
+                     AND r.initiated_by_user_id=t.created_by_user_id
+                     AND r.input_data->'external_ai_consent'='true'::jsonb
+                     AND (%s::uuid IS NULL OR r.run_id=%s)
+                     AND (r.status='PENDING' OR (r.status='RETRY' AND r.next_retry_at<=clock_timestamp())
+                          OR (r.status='RUNNING' AND r.lease_until<=clock_timestamp()))
+                   ORDER BY r.created_at,r.run_id LIMIT 1""",
+                (only_run_id, only_run_id),
+            )
+            row = await cursor.fetchone()
+        return row["run_id"] if row else None

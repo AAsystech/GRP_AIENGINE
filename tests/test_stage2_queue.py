@@ -14,8 +14,8 @@ from psycopg_pool import AsyncConnectionPool
 
 from grp_app.db.repositories import ai_runs
 from grp_app.tools.registry import ToolContext
-from grp_app.workers.checkpoints import CheckpointFactory
-from grp_app.workers.runtime import IntegratedWorker
+from grp_app.runtime.checkpoints import CheckpointFactory
+from grp_app.runtime.worker import IntegratedWorker
 
 
 class State(TypedDict):

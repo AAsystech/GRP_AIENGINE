@@ -26,8 +26,8 @@ from grp_app.providers.openrouter import (
     SyntheticFixturePolicy,
 )
 from grp_app.tools.registry import ToolContext
-from grp_app.workers.checkpoints import CheckpointFactory
-from grp_app.workers.execution import SupervisorExecutor
+from grp_app.runtime.checkpoints import CheckpointFactory
+from grp_app.agents.supervisor.orchestration import SupervisorExecutor
 
 
 class StoppedBeforeBusinessWrite(Exception):

@@ -1,3 +1,4 @@
+from grp_app.agents.investigation import AgentInvestigator
 import asyncio
 import hashlib
 import json
@@ -124,7 +125,7 @@ def test_agent_tool_conversation_revalidates_fixture_and_certifies_findings():
             tools = ControlledTools(Pool()).for_agent("routing_assignment", scope)
             async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
                 provider = AsyncOpenRouter(client, "test-key", "model", "stt", policy)
-                finding, result = await provider.investigate(
+                finding, result = await AgentInvestigator(provider).investigate(
                     context, "routing_assignment", tools, [], Budget(), Output
                 )
                 assert result.output.title == "Synthetic" and len(requests) == 2
@@ -160,7 +161,7 @@ def test_agent_tool_conversation_revalidates_fixture_and_certifies_findings():
                 )
                 assert (await cur.fetchone())["calls"] == "2"
                 with pytest.raises(PrivacyDenied):
-                    await provider.investigate(
+                    await AgentInvestigator(provider).investigate(
                         context,
                         "routing_assignment",
                         tools,
@@ -202,7 +203,7 @@ def test_agent_tool_conversation_revalidates_fixture_and_certifies_findings():
                     transport=httpx.MockTransport(bounded_handler)
                 ) as bounded_client:
                     bounded = AsyncOpenRouter(bounded_client, "test-key", "model", "stt", policy)
-                    bounded_finding, _ = await bounded.investigate(
+                    bounded_finding, _ = await AgentInvestigator(bounded).investigate(
                         context,
                         "routing_assignment",
                         ControlledTools(Pool()).for_agent("routing_assignment", scope),
@@ -231,7 +232,7 @@ def test_agent_tool_conversation_revalidates_fixture_and_certifies_findings():
                     corrected = AsyncOpenRouter(
                         correction_client, "test-key", "model", "stt", policy
                     )
-                    corrected_finding, _ = await corrected.investigate(
+                    corrected_finding, _ = await AgentInvestigator(corrected).investigate(
                         context,
                         "routing_assignment",
                         ControlledTools(Pool()).for_agent("routing_assignment", scope),
@@ -248,7 +249,7 @@ def test_agent_tool_conversation_revalidates_fixture_and_certifies_findings():
                     (ticket.ticket_id,),
                 )
                 with pytest.raises(PrivacyDenied):
-                    await provider.investigate(
+                    await AgentInvestigator(provider).investigate(
                         context, "routing_assignment", tools, [], Budget(), Output
                     )
                 assert len(requests) == 2

@@ -194,7 +194,7 @@ def test_geographic_options_are_database_backed_and_parameterized(monkeypatch):
             {"id": 2, "country_id": 1, "parent_id": 10, "kind": "STATE", "label": "Synthetic"}
         ]
     )
-    monkeypatch.setattr("grp_app.main.child_areas", lookup)
+    monkeypatch.setattr("grp_app.api.geography.child_areas", lookup)
     with TestClient(app) as client:
         response = client.get(
             "/api/v1/geography/areas", params={"country_id": 1, "parent_id": 10, "language": "te"}
@@ -207,7 +207,8 @@ def test_geographic_options_are_database_backed_and_parameterized(monkeypatch):
 
 def test_geographic_database_failure_returns_generic_error(monkeypatch):
     monkeypatch.setattr(
-        "grp_app.main.service_countries", AsyncMock(side_effect=RuntimeError("sensitive detail"))
+        "grp_app.api.geography.service_countries",
+        AsyncMock(side_effect=RuntimeError("sensitive detail")),
     )
     with TestClient(app) as client:
         response = client.get("/api/v1/geography/countries")
@@ -443,7 +444,7 @@ def test_development_endpoint_is_not_registered_outside_development():
     env["APP_ENV"] = "production"
     script = (
         "from grp_app.main import app; "
-        "paths = [route.path for route in app.routes]; "
+        "paths = [getattr(route, 'path', None) for route in app.routes]; "
         "assert not any(path in paths for path in ['/api/v1/dev/workflow', '/api/v1/dev/openrouter/synthetic-smoke', '/api/v1/runtime/workflow', '/api/v1/intake/preview', '/api/v1/runtime/status'])"
     )
     subprocess.run([sys.executable, "-c", script], check=True, env=env)

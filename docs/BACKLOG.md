@@ -8,6 +8,11 @@ The initial milestone is complete when an authenticated citizen can submit text 
 
 Implement the approved minimum complete workflow before expanding functionality. Use existing working code where appropriate; inspect and verify it before deciding what needs replacement. Work item status describes verification against the approved target, not whether some related code already exists.
 
+
+## Owner-approved Stage 2 amendment
+
+The owner accepts the existing live MSG91 send/verify evidence plus automated identity integration; the combined live registration and separate-login flow was not executed. No further OTP check is required for acceptance. The previously reported local database credential exposure is acknowledged and owner-managed; rotation is not an implementation blocker and has not been claimed. Ordinary citizen grievance text and audio may be processed by OpenRouter with persisted submission consent and required privacy controls. Synthetic inputs remain the development verification practice. Architecture, cleanup and regression verification remain open.
+
 ## 2. Priorities and status
 
 | Priority | Meaning |
@@ -29,23 +34,17 @@ The P0 items below start as **Pending verification** against the approved archit
 | B-03 | Passwordless identity, profiles and sessions | B-02 | R-01, R-02, R-11 | Verified |
 | B-04 | Local employee sign-in and authorization | B-03 | R-02, R-09, R-11 | Verified |
 | B-05 | Private file storage and durable grievance submission | B-02, B-03 | R-03, R-04, R-10, R-11 | Verified |
-| B-06 | OpenRouter provider integration | B-01 | R-05–R-07, R-11, R-12 | Verified for synthetic input |
-| B-07 | Agent contracts, registries and controlled tools | B-02, B-06 | R-05–R-07, R-11 | Verified |
-| B-08 | Grievance Intake Agent | B-05–B-07 | R-05, R-12 | Verified for synthetic input |
-| B-09 | Geography Agent | B-07, B-08 | R-06, R-12 | Verified |
-| B-10 | Routing Assignment Agent and validated persistence | B-07–B-09 | R-07, R-10, R-11 | Verified |
-| B-11 | Supervisor, native checkpoints and execution history | B-07–B-10 | R-05–R-07, R-10 | Verified |
+| B-06 | OpenRouter provider integration | B-01 | R-05–R-07, R-11, R-12 | In progress |
+| B-07 | Agent contracts, registries and controlled tools | B-02, B-06 | R-05–R-07, R-11 | In progress |
+| B-08 | Grievance Intake Agent | B-05–B-07 | R-05, R-12 | In progress |
+| B-09 | Geography Agent | B-07, B-08 | R-06, R-12 | In progress |
+| B-10 | Routing Assignment Agent and validated persistence | B-07–B-09 | R-07, R-10, R-11 | In progress |
+| B-11 | Supervisor, native checkpoints and execution history | B-07–B-10 | R-05–R-07, R-10 | In progress |
 | B-12 | Integrated asynchronous worker and recovery | B-05, B-11 | R-04, R-10, R-12 | Verified |
 | B-13 | Citizen tracking, employee reads and API contracts | B-04, B-05, B-10 | R-08, R-09, R-11 | Verified |
 | B-14 | End-to-end backend verification and review | B-01–B-13 | R-01–R-12; AC-01–AC-11 | In progress |
 
-Current evidence: the serving FastAPI lifespan initializes the async Psycopg pool, provider clients,
-private storage, scoped tools, typed agent registry, native PostgreSQL checkpointer, Supervisor and
-integrated worker. Ordinary citizen content remains pending because no real-content external AI
-authorization is approved; only server-signed, exact synthetic text or hash-pinned synthetic audio
-can be selected. Provider prompts, prior findings, tool outputs and transcript provenance are
-bounded and checked; tool-observed IDs are signed and revalidated before assignment. No model
-response alone completes a run.
+Current evidence: the serving FastAPI lifespan initializes the async Psycopg pool, provider clients, private storage, scoped tools, typed agent registry, native PostgreSQL checkpointer, Supervisor and integrated worker. The production selector accepts owner-bound runs with persisted citizen consent, without requiring a synthetic marker or predetermined content; without consent, the ticket remains pending. Provider prompts, prior findings, tool outputs and transcript provenance are bounded and checked; tool-observed IDs are signed and revalidated before assignment. No model response alone completes a run. Development verification uses synthetic content. Historical fixture-bound compatibility code remains to be removed.
 
 A real OpenRouter synthetic text submission (ticket 229) and a hash-pinned synthesized audio
 submission (ticket 228) each produced a committed AI-derived location, department and eligible
@@ -203,7 +202,7 @@ Use one asynchronous shared OpenRouter client, GPT-6 Luna for reasoning and Whis
 Acceptance:
 - Provider interface tests exercise structured responses, tool requests, malformed results, transcription, timeout, rate limit and privacy-denied cases.
 - With authorized synthetic inputs and available credentials, verify actual model IDs, supported tool/structured output behavior, compatible privacy-restricted routes and audio formats. A client consent flag alone is not sufficient authorization to transmit real content.
-- No secrets, unnecessary personal data or raw audio in logs; real citizen content remains blocked from external AI until applicable consent and separately recorded privacy authorization are implemented and approved.
+- No secrets, unnecessary personal data or raw audio in logs; process ordinary citizen content only with persisted consent and required provider privacy controls.
 
 B-06 evidence: live fixed-synthetic checks exercised structured output and tool calls, and verified Whisper Large V3 transcription and generation metadata for WAV and WebM. The actual audio workflow for ticket 466 persisted the verified transcription model. A subsequent configuration audit found the local environment explicitly selects `google/gemini-3.8-flash`; persisted specialist records for tickets 229, 466, 652 and 653 confirm that model was used. Earlier claims that those configured-model checks verified GPT-6 Luna were incorrect; GPT-6 Luna requires a separate explicit live check. The approved configuration permits deliberate model overrides; no existing local settings or credentials were changed. Provider tests cover malformed responses, timeouts, rate limits, privacy failures, bounded retries, model mismatches and exact audio authorization. OpenRouter's transcription endpoint supports the configured privacy preferences but does not expose provider pinning; no model fallback is configured. When generation metadata is unavailable the recorded model stays null rather than being inferred.
 
@@ -328,7 +327,7 @@ Current acceptance evidence (synthetic backend fixtures only):
 | AC-10 | Passed for tested synthetic backend cases | A current read of tickets 652 and 653 confirmed completed runs, one current assignment, three completed specialists, one routing audit and no active test sessions. Ticket 653's persisted transcription and all three specialist model identifiers matched the then-configured models; its reasoning model was Gemini. Their OTP provider was injected; the AI calls and PostgreSQL commits were real. Separate tickets 793 and 794 committed text and audio assignments with GPT-6 Luna for all specialists; the assigned employee's case and dashboard APIs returned 794. UI/device acceptance is outside this backend scope. |
 | AC-11 | Passed for tested synthetic backend cases | Approved seeded local sign-in and its audit were checked against actual assigned tickets; tests cover disabled mode, nonlocal requests, unapproved identities, stale sessions and citizen/administrator separation. |
 
-The project is not ready for final acceptance while B-01 cleanup and the full live MSG91 registration/login API path remain open. The owner-approved synthetic-only transcription route has been exercised; real citizen transcription remains blocked pending separate approval. Representative human Telugu speech remains unverified. Synthetic speech, the direct MSG91 provider operation and the injected-provider API flow are reported separately.
+Historical note, superseded by the owner-approved amendment above: The project is not ready for final acceptance while B-01 cleanup and the full live MSG91 registration/login API path remain open. The owner-approved synthetic-only transcription route has been exercised; real citizen transcription remains blocked pending separate approval. Representative human Telugu speech remains unverified. Synthetic speech, the direct MSG91 provider operation and the injected-provider API flow are reported separately.
 
 ## 4. Next authorized integration milestone (GRP_UI)
 
@@ -353,7 +352,7 @@ The following is a proposed ordering for owner review, not a commitment or a det
 | F-09 | P2 | Cloud object storage | Approved provider and file migration, retention and access design |
 | F-10 | P2 | Work orders, vendors, additional channels and government integrations | Approved domain requirements, expenditure authority and integration agreements |
 
-Cross-cutting future decisions: real citizen external AI processing requires approved privacy authorization and applicable consent; official identity assurance, retention, operational authority and any hosted or production rollout require separate human approval. These are release boundaries, not optional safeguards to postpone when processing real data. Do not implement speculative infrastructure or claim production readiness based on local synthetic tests.
+Historical note, superseded by the owner-approved amendment above: Cross-cutting future decisions: real citizen external AI processing requires approved privacy authorization and applicable consent; official identity assurance, retention, operational authority and any hosted or production rollout require separate human approval. These are release boundaries, not optional safeguards to postpone when processing real data. Do not implement speculative infrastructure or claim production readiness based on local synthetic tests.
 
 ## 6. Backlog maintenance
 
@@ -365,7 +364,7 @@ Cross-cutting future decisions: real citizen external AI processing requires app
 
 ### Owner-approved synthetic transcription revision and current evidence
 
-The owner approved OpenRouter-managed inference-provider routing for synthetic local transcription with zero-data-retention and denied data collection; model fallback is disabled and returned model metadata must match Whisper Large V3. Reasoning remains pinned to OpenAI GPT-6 Luna without fallback. No authorization for real citizen content is implied. Ticket 1164 exposed a WAV-only persistence restriction, which was fixed and covered for WAV and WebM. Ticket 1169 subsequently completed with an assignment and verified citizen and employee views. Telugu ticket 1170 exposed disagreement over an assumed registered location; the fix preserves the signed assumption while allowing the routing agent to return LOCATION_UNRESOLVED. Ticket 1179 completed with that safe unresolved outcome and no assignment. These are synthetic fixtures, not human-speech or broad accuracy validation.
+Historical note, superseded by the owner-approved amendment above: The owner approved OpenRouter-managed inference-provider routing for synthetic local transcription with zero-data-retention and denied data collection; model fallback is disabled and returned model metadata must match Whisper Large V3. Reasoning remains pinned to OpenAI GPT-6 Luna without fallback. No authorization for real citizen content is implied. Ticket 1164 exposed a WAV-only persistence restriction, which was fixed and covered for WAV and WebM. Ticket 1169 subsequently completed with an assignment and verified citizen and employee views. Telugu ticket 1170 exposed disagreement over an assumed registered location; the fix preserves the signed assumption while allowing the routing agent to return LOCATION_UNRESOLVED. Ticket 1179 completed with that safe unresolved outcome and no assignment. These are synthetic fixtures, not human-speech or broad accuracy validation.
 
 The retired standalone worker entry points and two legacy diagnostic scripts were removed in individually reviewed narrow groups. The old LangGraph guide now points to the active architecture and development guidance. Remaining historical consumers and documentation require further review; no sibling repository was changed.
 
@@ -376,3 +375,10 @@ The individually reviewed cleanup additionally removed the three obsolete UI/dat
 Final local verification after the reviewed runtime cleanup: the complete PostgreSQL-enabled suite, including the opt-in serving integration test, passed 182 tests; repository-wide Ruff lint and format checks passed. The locked environment synchronized offline, the regenerated OpenAPI artifact matched the current application, and source search found no SQLAlchemy or grp_api references in active Python application, scripts or tests. The sibling working trees were clean and no implementation changes were staged at the time of inspection.
 
 A separately requested removal of the GRP-011/GRP-012 historical workflow specifications and their index was rejected by automatic approval review because GRP-012 was considered potentially canonical. No files in that proposed group were deleted. Preserve them pending owner review and approval; remaining historical documentation and deferred resolution-planning support also remain.
+
+Current amendment implementation: submission consent is persisted with each AI run and checked before selection and during execution; absent consent leaves the ticket pending. New fictional ticket 1278 had no fixture marker, was processed with GPT-6 Luna and completed with DEPARTMENT_UNRESOLVED. The combined live MSG91 registration/login flow remains unexecuted but its existing evidence is accepted by the owner. Automatic approval review rejected deletion of agent cards and competing top-level skill files, and separately rejected deletion of the deferred resolution agent and legacy provider/registry modules; those files remain intact pending owner review.
+
+
+Amendment verification: consented fictional WebM ticket 1282 completed without a synthetic marker and committed one Rural Water Supply assignment. Its private original, signed transcript, model metadata (`openai/whisper-large-v3`), specialist tool evidence, reasoning model, assignment, citizen activity, routing audit, checkpoint namespaces and employee API were verified. Earlier attempts 1279 and 1281 failed during the new nested-subgraph durability integration; their originals remained registered, the defect was corrected, and 1282 is the subsequent successful run. Fresh unlisted fictional text tickets 1278 and 1315 completed with DEPARTMENT_UNRESOLVED and no assignment. A full PostgreSQL-enabled run passed 185 tests with two LangGraph warnings about async durability on uncheckpointed nested specialist graphs; the parent supervisor and execution history retain checkpoint/recovery controls. Ruff passed and the regenerated OpenAPI artifact matched the application.
+
+Architecture remains incomplete: the fixture-bound compatibility policy, selector and tests are still present even though the serving worker uses consent-based processing; historical specifications, deferred resolution-planning files, old provider/registry and agent card/top-level skill files remain after automatic deletion review rejected the requested exact groups. The Supervisor has moved into its agent directory, specialist investigation is outside the OpenRouter adapter, Geography and Routing Assignment own subgraphs, workers are under runtime, and schemas, authorization dependencies and geography routes are separated; other API routes and service boundaries still need modularization. Best-effort redaction of recognizable contacts and labeled secrets is not a guarantee that all sensitive content can be identified in arbitrary text or speech.

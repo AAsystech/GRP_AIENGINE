@@ -3,7 +3,7 @@ from __future__ import annotations
 from contextlib import AsyncExitStack, asynccontextmanager
 import asyncio
 
-from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -13,25 +13,58 @@ from typing import Literal
 import hashlib
 import json
 import logging
-from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from grp_app.api.schemas import (
+    CountryOption as CountryOption,
+    AreaOption as AreaOption,
+    LoginChallengeRequest as LoginChallengeRequest,
+    ChallengeResponse as ChallengeResponse,
+    LoginChallengeResponse as LoginChallengeResponse,
+    LoginResponse as LoginResponse,
+    RegistrationResponse as RegistrationResponse,
+    RegistrationVerifyRequest as RegistrationVerifyRequest,
+    LoginVerifyRequest as LoginVerifyRequest,
+    EmailVerifyRequest as EmailVerifyRequest,
+    StaffVerificationRequest as StaffVerificationRequest,
+    StaffVerificationCompleteRequest as StaffVerificationCompleteRequest,
+    StaffProvisionRequest as StaffProvisionRequest,
+    AdminStaffOption as AdminStaffOption,
+    AdminStaffOptions as AdminStaffOptions,
+    GrievanceAttachmentUpload as GrievanceAttachmentUpload,
+    GrievanceSubmitRequest as GrievanceSubmitRequest,
+    GrievanceRecord as GrievanceRecord,
+    GrievanceSubmissionResponse as GrievanceSubmissionResponse,
+    AttachmentStoredResponse as AttachmentStoredResponse,
+    LocationSearchResult as LocationSearchResult,
+    AttachmentRequest as AttachmentRequest,
+    _decode_attachment as _decode_attachment,
+    _decode_voice_input as _decode_voice_input,
+    ApplicationAccess as ApplicationAccess,
+    StaffQueueItem as StaffQueueItem,
+    StaffDashboard as StaffDashboard,
+    StaffAvailabilityRequest as StaffAvailabilityRequest,
+    StaffPlanAction as StaffPlanAction,
+    StaffPlanReviewRequest as StaffPlanReviewRequest,
+    StaffCommentRequest as StaffCommentRequest,
+    LanguageUpdate as LanguageUpdate,
+)
+
+from grp_app.api.dependencies import (
+    current_citizen,
+    current_employee,
+    current_identity,
+    request_session_digest,
+)
+from grp_app.api.geography import router as geography_router
 from grp_app.api.body_limit import BodyLimitMiddleware
 from grp_app.auth.login import InvalidLogin, LoginService
-from grp_app.auth.dev_employee import reauthorize_development_session, try_development_login
+from grp_app.auth.dev_employee import try_development_login
 from grp_app.auth.registration import RegistrationService
 from grp_app.config import AppConfig
 from grp_app.db.connection import check_schema, create_pool
 from grp_app.db.repositories.assignments import assigned_case, dashboard
 from grp_app.db.repositories.routing import RoutingPersistence
-from grp_app.db.repositories.geography import (
-    ancestors,
-    child_areas,
-    search_locations,
-    service_countries,
-    unique_service_country,
-)
 from grp_app.db.repositories.identity import (
     citizen_profile,
     revoke_session,
@@ -57,20 +90,17 @@ from grp_app.storage.service import (
     save_evidence,
 )
 from grp_app.tools.registry import ControlledTools
-from grp_app.workers.checkpoints import CheckpointFactory
-from grp_app.workers.runtime import IntegratedWorker
-from grp_app.workers.authorization import SyntheticRunSelector
-from grp_app.workers.execution import SupervisorExecutor
+from grp_app.runtime.checkpoints import CheckpointFactory
+from grp_app.runtime.worker import IntegratedWorker
+from grp_app.runtime.authorization import GrievanceRunSelector
+from grp_app.agents.supervisor.orchestration import SupervisorExecutor
 from grp_app.agents.registry import Stage2Registry
 from grp_app.identity_contracts import (
     ProfileUpdate,
     RegistrationRequest,
-    normalize_email,
-    normalize_mobile,
-    session_digest,
 )
 from grp_app.providers.msg91 import AsyncMsg91
-from grp_app.providers.openrouter import AsyncOpenRouter, SyntheticFixturePolicy
+from grp_app.providers.openrouter import AsyncOpenRouter, GrievancePolicy
 import base64
 import uuid
 
@@ -108,7 +138,7 @@ async def lifespan(application: FastAPI):
             config.msg91_auth_key.get_secret_value(),
             config.msg91_widget_id,
         )
-        synthetic_policy = SyntheticFixturePolicy(
+        grievance_policy = GrievancePolicy(
             base64.b64decode(config.identity_binding_hmac_key.get_secret_value(), altchars=b"-_")
         )
         application.state.openrouter = AsyncOpenRouter(
@@ -116,7 +146,7 @@ async def lifespan(application: FastAPI):
             config.openrouter_api_key.get_secret_value(),
             config.openrouter_reasoning_model,
             config.openrouter_stt_model,
-            synthetic_policy,
+            grievance_policy,
             reasoning_provider=config.openrouter_reasoning_provider,
         )
         application.state.agents = Stage2Registry(
@@ -125,7 +155,7 @@ async def lifespan(application: FastAPI):
         application.state.file_storage = LocalStorage()
         application.state.executor = SupervisorExecutor(
             pool,
-            synthetic_policy,
+            grievance_policy,
             application.state.agents,
             application.state.routing,
             application.state.file_storage,
@@ -135,9 +165,7 @@ async def lifespan(application: FastAPI):
             pool,
             application.state.checkpoints,
             application.state.executor,
-            candidate_selector=SyntheticRunSelector(
-                pool, synthetic_policy, application.state.file_storage
-            ),
+            candidate_selector=GrievanceRunSelector(pool),
         )
         resources.push_async_callback(application.state.worker.stop)
         application.state.worker.start()
@@ -246,311 +274,6 @@ async def audit_invalid_identity_input(request: Request) -> None:
                 connection, service._digest("invalid-input", ip), service._digest("ip", ip)
             )
             await challenges.audit_invalid_input(connection, uuid.uuid4())
-
-
-class CountryOption(BaseModel):
-    id: int
-    code: str
-    label: str
-
-
-class AreaOption(BaseModel):
-    id: int
-    country_id: int
-    parent_id: int | None
-    kind: str
-    label: str
-
-
-class LoginChallengeRequest(BaseModel):
-    contact: str = Field(min_length=3, max_length=320)
-
-
-class ChallengeResponse(BaseModel):
-    challenge_id: uuid.UUID
-
-
-class LoginChallengeResponse(BaseModel):
-    challenge_id: uuid.UUID | None = None
-    status: Literal["authenticated"] | None = None
-    landing: Literal["officer"] | None = None
-
-
-class LoginResponse(BaseModel):
-    status: Literal["authenticated"]
-    landing: Literal["citizen", "officer", "administrator"]
-
-
-class RegistrationResponse(BaseModel):
-    status: Literal["registered"]
-    next_step: Literal["sign_in"]
-
-
-class RegistrationVerifyRequest(BaseModel):
-    challenge_id: uuid.UUID
-    profile: RegistrationRequest
-    otp: str = Field(min_length=4, max_length=9, repr=False)
-
-
-class LoginVerifyRequest(BaseModel):
-    challenge_id: uuid.UUID
-    contact: str = Field(min_length=3, max_length=320)
-    otp: str = Field(min_length=4, max_length=9, repr=False)
-
-
-class EmailVerifyRequest(BaseModel):
-    challenge_id: uuid.UUID
-    otp: str = Field(min_length=4, max_length=9, repr=False)
-
-
-class StaffVerificationRequest(BaseModel):
-    contact: str = Field(min_length=3, max_length=320)
-
-
-class StaffVerificationCompleteRequest(BaseModel):
-    challenge_id: uuid.UUID
-    contact: str = Field(min_length=3, max_length=320)
-    otp: str = Field(min_length=4, max_length=9, repr=False)
-
-
-class StaffProvisionRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    first_name: str = Field(min_length=1, max_length=100)
-    last_name: str = Field(min_length=1, max_length=100)
-    mobile: str
-    official_email: str
-    employee_number: str = Field(min_length=1, max_length=100)
-    designation_role_id: int = Field(gt=0)
-    department_id: int = Field(gt=0)
-    application_role: Literal["OFFICER", "SUPERVISOR"]
-    jurisdiction_area_ids: list[int] = Field(min_length=1, max_length=20)
-
-    @field_validator("mobile")
-    @classmethod
-    def mobile_format(cls, value: str) -> str:
-        return normalize_mobile(value)
-
-    @field_validator("official_email")
-    @classmethod
-    def email_format(cls, value: str) -> str:
-        return normalize_email(value)
-
-    @field_validator("jurisdiction_area_ids")
-    @classmethod
-    def unique_jurisdictions(cls, value: list[int]) -> list[int]:
-        if any(area_id < 1 for area_id in value) or len(value) != len(set(value)):
-            raise ValueError("Invalid jurisdiction")
-        return value
-
-
-class AdminStaffOption(BaseModel):
-    option_type: Literal["DEPARTMENT", "DESIGNATION"]
-    option_id: int
-    label: str
-
-
-class AdminStaffOptions(BaseModel):
-    departments: list[AdminStaffOption]
-    designations: list[AdminStaffOption]
-
-
-class GrievanceAttachmentUpload(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    file_name: str = Field(min_length=1, max_length=255)
-    content_type: Literal["image/jpeg", "image/png", "application/pdf"]
-    content_base64: str = Field(min_length=8, max_length=13_400_000, repr=False)
-
-    @field_validator("file_name")
-    @classmethod
-    def safe_filename(cls, value: str) -> str:
-        if (
-            value in {".", ".."}
-            or any(ch in value for ch in "/\\:")
-            or any(ord(ch) < 32 for ch in value)
-        ):
-            raise ValueError("Invalid filename")
-        return value
-
-
-class GrievanceSubmitRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    idempotency_key: uuid.UUID
-    title: str | None = Field(default=None, min_length=1, max_length=200)
-    description: str | None = Field(default=None, min_length=1, max_length=10000)
-    audio_base64: str | None = Field(default=None, min_length=8, max_length=13_400_000, repr=False)
-    audio_format: Literal["webm", "m4a", "mp4", "wav", "mp3"] | None = None
-    language: Literal["en", "te"]
-    incident_area_id: int | None = Field(default=None, gt=0)
-    location_source: (
-        Literal["CITIZEN_TEXT_CONFIRMATION", "CITIZEN_SELECTED", "UNRESOLVED"] | None
-    ) = None
-    input_mode: Literal["TEXT", "VOICE"] = "TEXT"
-    ai_draft_id: uuid.UUID | None = None
-    confirmed_summary: str | None = Field(default=None, max_length=2000)
-    external_ai_consent: bool = False
-    source_channel: Literal["WEB", "MOBILE"]
-    attachment: GrievanceAttachmentUpload | None = None
-
-    @model_validator(mode="after")
-    def require_one_input(self):
-        if self.input_mode == "TEXT" and (
-            not self.description or self.audio_base64 is not None or self.audio_format is not None
-        ):
-            raise ValueError("Text input must contain only a description")
-        if self.input_mode == "VOICE" and (
-            self.description is not None or self.audio_base64 is None or self.audio_format is None
-        ):
-            raise ValueError("Voice input must contain a recording")
-        return self
-
-
-class GrievanceRecord(BaseModel):
-    ticket_id: int
-    ticket_number: str
-    title: str | None
-    current_status: str
-    created_at: datetime
-    description: str | None
-    language_code: str
-    priority: str | None = None
-    incident_area_id: int | None
-    area_label: str | None
-    summary: str | None = None
-    department_name: str | None = None
-    officer_name: str | None = None
-    officer_designation: str | None = None
-    officer_public_email: str | None = None
-    routing_state: str | None = None
-    routing_reason: str | None = None
-    status_history: list[dict[str, object]] = Field(default_factory=list)
-    processing_status: str | None = None
-
-
-class GrievanceSubmissionResponse(BaseModel):
-    ticket_id: int
-    ticket_number: str
-    created: bool
-    status: str | None
-    routing_state: str | None
-    attachment_stored: bool
-
-
-class AttachmentStoredResponse(BaseModel):
-    status: Literal["stored"]
-    attachment_id: int
-
-
-class LocationSearchResult(BaseModel):
-    area_id: int
-    country_id: int
-    parent_area_id: int | None
-    area_kind: str
-    label: str
-    parent_path: str
-    official_code: str | None
-
-
-class AttachmentRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    file_name: str = Field(min_length=1, max_length=255)
-    content_type: Literal["image/jpeg", "image/png", "application/pdf"]
-    content_base64: str = Field(min_length=8, max_length=13_400_000, repr=False)
-
-    @field_validator("file_name")
-    @classmethod
-    def safe_filename(cls, value: str) -> str:
-        return GrievanceAttachmentUpload.safe_filename(value)
-
-
-def _decode_attachment(
-    payload: GrievanceAttachmentUpload | AttachmentRequest,
-) -> tuple[bytes, bytes]:
-    try:
-        content = base64.b64decode(payload.content_base64, validate=True)
-    except (ValueError, base64.binascii.Error):
-        raise HTTPException(status_code=422, detail="Invalid attachment") from None
-    if not content or len(content) > 10_000_000:
-        raise HTTPException(status_code=413, detail="Attachment is too large")
-    valid_signature = {
-        "application/pdf": content.startswith(b"%PDF-"),
-        "image/png": content.startswith(b"\x89PNG\r\n\x1a\n"),
-        "image/jpeg": content.startswith(b"\xff\xd8\xff"),
-    }[payload.content_type]
-    if not valid_signature:
-        raise HTTPException(status_code=422, detail="Attachment type does not match its content")
-    return content, hashlib.sha256(content).digest()
-
-
-def _decode_voice_input(payload: GrievanceSubmitRequest) -> tuple[bytes, str] | None:
-    if payload.audio_base64 is None:
-        return None
-    try:
-        content = base64.b64decode(payload.audio_base64, validate=True)
-    except (ValueError, base64.binascii.Error):
-        raise HTTPException(status_code=422, detail="Invalid recording") from None
-    if not content or len(content) > 10_000_000:
-        raise HTTPException(status_code=413, detail="Recording is too large")
-    content_type = {
-        "webm": "audio/webm",
-        "m4a": "audio/mp4",
-        "mp4": "audio/mp4",
-        "wav": "audio/wav",
-        "mp3": "audio/mpeg",
-    }[payload.audio_format]
-    return content, content_type
-
-
-class ApplicationAccess(BaseModel):
-    roles: list[str]
-    permissions: list[str]
-
-
-class StaffQueueItem(BaseModel):
-    ticket_id: int
-    ticket_number: str
-    title: str | None
-    current_status: str
-    priority: str | None
-    created_at: datetime
-
-
-class StaffDashboard(BaseModel):
-    first_name: str | None
-    last_name: str | None
-    preferred_language: Literal["en", "te"] | None
-    designation: str
-    department_names: list[str]
-    roles: list[str]
-    permissions: list[str]
-    availability_status: Literal["AVAILABLE", "UNAVAILABLE", "UNKNOWN"] | None
-    work_queue: list[StaffQueueItem]
-
-
-class StaffAvailabilityRequest(BaseModel):
-    status: Literal["AVAILABLE", "UNAVAILABLE"]
-
-
-class StaffPlanAction(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    description: str = Field(min_length=1, max_length=500)
-    evidence_to_collect: list[str] = Field(default_factory=list, max_length=5)
-
-
-class StaffPlanReviewRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    decision: Literal["APPROVE", "REJECT", "MODIFY"]
-    note: str | None = Field(default=None, max_length=2000)
-    actions: list[StaffPlanAction] | None = Field(default=None, min_length=1, max_length=8)
-
-
-class StaffCommentRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    comment_text: str = Field(min_length=1, max_length=2000)
-    visibility: Literal["PUBLIC", "INTERNAL"] = "PUBLIC"
-
-
-class LanguageUpdate(BaseModel):
-    language: Literal["en", "te"]
 
 
 def check_identity_origin(request: Request) -> None:
@@ -932,6 +655,7 @@ async def submit_grievance(payload: GrievanceSubmitRequest, request: Request, re
                     input_mode=payload.input_mode,
                     audio=audio,
                     evidence=evidence,
+                    external_ai_consent=payload.external_ai_consent,
                 )
                 database_write_finished = True
         if not row.created:
@@ -980,74 +704,6 @@ async def discard_new_files(request: Request, *files):
                 )
 
 
-def request_session_digest(request: Request) -> bytes:
-    token = request.cookies.get("grp_session", "")
-    key = base64.b64decode(
-        request.app.state.config.identity_session_hmac_key.get_secret_value(),
-        altchars=b"-_",
-        validate=True,
-    )
-    return session_digest(token, key)
-
-
-async def current_citizen(connection, request: Request) -> dict:
-    try:
-        digest = request_session_digest(request)
-    except (ValueError, UnicodeError):
-        raise HTTPException(status_code=401, detail="Authentication required") from None
-    principal = await session_principal(connection, digest)
-    if (
-        not principal
-        or principal["type_code"] != "CITIZEN"
-        or principal["authentication_method"] != "OTP"
-    ):
-        raise HTTPException(status_code=401, detail="Authentication required")
-    return principal
-
-
-async def current_employee(connection, request: Request) -> dict:
-    try:
-        digest = request_session_digest(request)
-    except (ValueError, UnicodeError):
-        raise HTTPException(status_code=401, detail="Authentication required") from None
-    principal = await session_principal(connection, digest)
-    if (
-        not principal
-        or principal["type_code"] != "GOVT_EMP"
-        or principal["employment_status"] != "ACTIVE"
-        or not principal["role_active"]
-        or not principal["department_active"]
-    ):
-        raise HTTPException(status_code=401, detail="Authentication required")
-    if principal["authentication_method"] == "DEV_EMPLOYEE":
-        if not await reauthorize_development_session(request, connection, principal["user_id"]):
-            raise HTTPException(status_code=401, detail="Authentication required")
-    elif principal["authentication_method"] != "OTP":
-        raise HTTPException(status_code=401, detail="Authentication required")
-    return principal
-
-
-async def current_identity(connection, request: Request) -> dict:
-    try:
-        principal = await session_principal(connection, request_session_digest(request))
-    except (ValueError, UnicodeError):
-        raise HTTPException(status_code=401, detail="Authentication required") from None
-    if not principal:
-        raise HTTPException(status_code=401, detail="Authentication required")
-    if principal["type_code"] == "CITIZEN":
-        return await current_citizen(connection, request)
-    if principal["type_code"] == "GOVT_EMP":
-        return await current_employee(connection, request)
-    if (
-        principal["type_code"] == "SYSTEM_USER"
-        and principal["role_code"] == "SYSTEM_ADMIN"
-        and principal["role_active"]
-        and principal["authentication_method"] == "OTP"
-    ):
-        return principal
-    raise HTTPException(status_code=401, detail="Authentication required")
-
-
 @app.get("/api/v1/grievances", response_model=list[GrievanceRecord], tags=["grievances"])
 async def list_citizen_grievances(
     request: Request, response: Response, language: Literal["en", "te"] = "en"
@@ -1077,53 +733,6 @@ async def citizen_grievance_detail(ticket_id: int, request: Request, response: R
         raise
     except Exception:
         raise HTTPException(status_code=503, detail="Unable to load grievance") from None
-
-
-@app.get("/api/v1/geography/search", response_model=list[LocationSearchResult], tags=["geography"])
-async def search_incident_locations(
-    request: Request,
-    response: Response,
-    query: str = Query(min_length=2, max_length=160),
-    language: Literal["en", "te"] = "en",
-):
-    response.headers["Cache-Control"] = "no-store"
-    try:
-        async with request.app.state.db_pool.connection() as connection:
-            await current_citizen(connection, request)
-            country_id = await unique_service_country(connection)
-            if country_id is None:
-                raise HTTPException(status_code=503, detail="Incident locations are unavailable")
-            rows = await search_locations(connection, query)
-            results = []
-            for row in rows:
-                hierarchy = await ancestors(connection, row["org_unit_id"])
-                if not hierarchy or hierarchy[-1]["parent_org_unit_id"] is not None:
-                    continue
-                results.append(
-                    {
-                        "area_id": row["org_unit_id"],
-                        "country_id": country_id,
-                        "parent_area_id": row["parent_org_unit_id"],
-                        "area_kind": row["org_type"],
-                        "label": row["org_name"],
-                        "official_code": row["org_code"],
-                        "parent_path": ", ".join(
-                            item["org_name"] for item in reversed(hierarchy[1:])
-                        ),
-                    }
-                )
-            return results
-    except HTTPException:
-        raise
-    except ValueError:
-        raise HTTPException(status_code=422, detail="Invalid geographic query") from None
-    except Exception:
-        correlation = uuid.uuid4()
-        logger.warning(
-            "grievance correlation_id=%s operation=location_search category=reference_lookup_error",
-            correlation,
-        )
-        raise HTTPException(status_code=503, detail="Incident locations are unavailable") from None
 
 
 @app.post(
@@ -1243,34 +852,6 @@ async def get_grievance_attachment(ticket_id: int, attachment_id: int, request: 
         raise HTTPException(status_code=503, detail="Attachment is unavailable") from None
 
 
-@app.get("/api/v1/geography/countries", response_model=list[CountryOption], tags=["geography"])
-async def list_countries(request: Request):
-    try:
-        async with request.app.state.db_pool.connection() as connection:
-            rows = await service_countries(connection)
-            return [CountryOption.model_validate(row) for row in rows]
-    except Exception:
-        raise HTTPException(
-            status_code=503, detail="Geographic reference data is unavailable"
-        ) from None
-
-
-@app.get("/api/v1/geography/areas", response_model=list[AreaOption], tags=["geography"])
-async def list_areas(
-    request: Request,
-    country_id: int = Query(gt=0),
-    parent_id: int | None = Query(default=None, gt=0),
-    language: Literal["en", "te"] = "en",
-):
-    try:
-        async with request.app.state.db_pool.connection() as connection:
-            return await child_areas(connection, country_id, parent_id)
-    except Exception:
-        raise HTTPException(
-            status_code=503, detail="Geographic reference data is unavailable"
-        ) from None
-
-
 @app.get("/health/live", tags=["health"])
 def live():
     return {"status": "alive"}
@@ -1292,3 +873,6 @@ def grievance_worker_health(request: Request):
     if not request.app.state.worker.healthy:
         raise HTTPException(status_code=503, detail="Integrated worker is unavailable")
     return {"status": "ready"}
+
+
+app.include_router(geography_router)

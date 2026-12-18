@@ -85,9 +85,9 @@ uv run --locked python -c "import base64,secrets; print(base64.b64encode(secrets
 
 Run once per missing key, paste the generated values into the corresponding local fields, and keep terminal output private. Do not rotate existing keys casually: outstanding challenges and sessions can become invalid. Keep all non-secret defaults in typed `grp_app/config.py` unless an override is needed.
 
-Reasoning requests default to the single OpenRouter provider slug `openai`, with fallback disabled. If an owner deliberately configures another reasoning model, the optional `OPENROUTER_REASONING_PROVIDER` override must name one compatible provider slug; an unavailable or incompatible route fails instead of switching providers. This override is not a credential and does not change the separate authorization requirement for external content. The transcription endpoint does not expose equivalent per-request controls; owner-approved local synthetic transcription may use its provider-managed routing with the required privacy preferences and no automatic model switching.
+Reasoning uses OpenAI GPT-6 Luna through OpenRouter with a single provider and no fallback. Whisper Large V3 transcription uses OpenRouter-managed routing, with zero-data-retention, denied data collection and no model switching.
 
-Set `DEV_EMPLOYEE_AUTO_LOGIN=true` only for the explicitly authorized isolated local environment and approved seeded employee accounts. It remains false in the checked-in template; the implementation must reject bypass outside its allowed boundary. Use normal MSG91 authentication for citizens and administrators. An API key or a client consent flag does not authorize transmission of real citizen information. Live AI development uses only authorized synthetic content; real-content processing remains blocked until separately approved safeguards are implemented.
+Set `DEV_EMPLOYEE_AUTO_LOGIN=true` only for explicitly authorized local development and approved seeded employee accounts. Citizens and administrators use MSG91. Ordinary grievance content may be sent to OpenRouter only with the citizen?s persisted submission consent and the required privacy controls; use synthetic inputs for development verification.
 
 The local employee test path reads the approved `GRP_DB/seed/seed.sql` in place and checks its pinned
 fingerprint and the current employee record. A missing or changed seed disables direct sign-in.
@@ -166,7 +166,7 @@ Run targeted tests during development using actual test paths or `pytest -k <exp
 | Persistence | Real local database evidence for ticket, assignment, timeline, attachment metadata, AI run, child executions and applicable audit/checkpoints. |
 | Worker | Concurrent claim protection, lease renewal/expiry, stale-worker fencing, exclusive checkpoint execution, restart/resume, idempotent replay and API responsiveness. |
 | API access | Citizen sees only own grievances; employee sees authorized assigned grievances; protected file access and administrative boundaries enforced. |
-| Privacy | Authorized synthetic external content only; provider restriction failures handled safely; no secrets or raw audio in logs/checkpoints. |
+| Privacy | Persisted citizen consent and provider privacy restrictions are enforced; development checks use synthetic inputs; no secrets or raw audio in logs/checkpoints. |
 
 Follow the acceptance criteria in `REQUIREMENTS.md` and verification gates in `ARCHITECTURE.md`. Backend tests, real local database tests, permitted live-provider tests and later UI/device acceptance are distinct categories of evidence. A passing mock test is not proof of model accuracy or actual assignment persistence.
 

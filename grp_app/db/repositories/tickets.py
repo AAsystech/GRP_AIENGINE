@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from uuid import UUID, uuid4
 
 from psycopg import AsyncConnection
+from psycopg.types.json import Jsonb
 
 from grp_app.storage.local import StoredFile
 
@@ -62,6 +63,7 @@ async def register_submission(
     input_mode: str,
     audio: StoredFile | None,
     evidence: StoredFile | None,
+    external_ai_consent: bool = False,
 ) -> Registration:
     if input_mode == "TEXT":
         if (
@@ -148,9 +150,15 @@ async def register_submission(
     await conn.execute(
         """INSERT INTO grp.ai_runs
            (run_id, thread_id, ticket_id, initiated_by_user_id, workflow_name,
-            trigger_type, status, attempt_count, created_at, updated_at)
-           VALUES (%s, %s, %s, %s, 'grievance', 'SUBMISSION', 'PENDING', 0, now(), now())""",
-        (run_id, str(run_id), ticket_id, user_id),
+            trigger_type, status, attempt_count, input_data, created_at, updated_at)
+           VALUES (%s, %s, %s, %s, 'grievance', 'SUBMISSION', 'PENDING', 0, %s, now(), now())""",
+        (
+            run_id,
+            str(run_id),
+            ticket_id,
+            user_id,
+            Jsonb({"external_ai_consent": external_ai_consent is True}),
+        ),
     )
     return Registration(
         ticket_id, row["ticket_number"], True, row["current_status"], row["routing_status"]

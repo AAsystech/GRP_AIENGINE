@@ -1,6 +1,7 @@
 """Run-scoped dynamic Supervisor graph and deterministic finalization."""
 
 import asyncio
+import hashlib
 import json
 from dataclasses import replace
 from typing import TypedDict
@@ -23,6 +24,8 @@ from grp_app.providers.openrouter import (
     PrivacyDenied,
     ProviderFailure,
     SyntheticContext,
+    GrievanceContext,
+    GrievancePolicy,
     SYNTHETIC_TEXT,
 )
 
@@ -75,6 +78,8 @@ class SupervisorExecutor:
         return self.registry.provider.configured
 
     async def _context(self, scope, budget, saver):
+        if isinstance(self.policy, GrievancePolicy):
+            return await self._grievance_context(scope, budget, saver)
         async with self.pool.connection() as conn:
             cur = await conn.execute(
                 """SELECT t.created_by_user_id,t.raw_text,t.input_mode,t.input_language,
@@ -143,6 +148,72 @@ class SupervisorExecutor:
                     transcript_signature=row["transcript_signature"],
                 )
             self.policy.verify_transcript(context)
+        return context
+
+    async def _grievance_context(self, scope, budget, saver):
+        async with self.pool.connection() as conn:
+            cur = await conn.execute(
+                """SELECT t.created_by_user_id,t.raw_text,t.input_mode,t.input_language,
+                          r.input_data->'transcript'->>'signature' AS transcript_signature,
+                          (SELECT count(*) FROM grp.ticket_attachments a WHERE a.ticket_id=t.ticket_id AND a.attachment_type='AUDIO') AS audio_count,
+                          (SELECT a.file_url FROM grp.ticket_attachments a WHERE a.ticket_id=t.ticket_id
+                           AND a.attachment_type='AUDIO' AND a.file_type IN ('audio/wav','audio/webm','audio/mp4','audio/mpeg')
+                           AND a.uploaded_by_user_id=t.created_by_user_id LIMIT 1) AS audio_key,
+                          (SELECT a.file_type FROM grp.ticket_attachments a WHERE a.ticket_id=t.ticket_id
+                           AND a.attachment_type='AUDIO' AND a.file_type IN ('audio/wav','audio/webm','audio/mp4','audio/mpeg')
+                           AND a.uploaded_by_user_id=t.created_by_user_id LIMIT 1) AS audio_type
+                   FROM grp.ai_runs r JOIN grp.tickets t ON t.ticket_id=r.ticket_id
+                   WHERE r.run_id=%s AND r.ticket_id=%s AND r.status='RUNNING'
+                     AND r.lease_owner=%s AND r.lease_token=%s AND r.lease_until>clock_timestamp()
+                     AND r.initiated_by_user_id=t.created_by_user_id AND t.input_mode IN ('TEXT','VOICE')
+                     AND r.input_data->'external_ai_consent'='true'::jsonb""",
+                (scope.run_id, scope.ticket_id, scope.lease_owner, scope.lease_token),
+            )
+            row = await cur.fetchone()
+        if not row:
+            raise PrivacyDenied("External content is not authorized")
+        if row["input_mode"] == "TEXT":
+            context = GrievanceContext(
+                scope.run_id, scope.ticket_id, row["created_by_user_id"], row["raw_text"]
+            )
+            self.policy._check(context)
+            return context
+        if not self.storage or row["audio_count"] != 1 or not row["audio_key"]:
+            raise ProviderFailure("Grievance audio is unavailable")
+        audio = await asyncio.to_thread(self.storage.read, row["audio_key"])
+        context = GrievanceContext(
+            scope.run_id,
+            scope.ticket_id,
+            row["created_by_user_id"],
+            "",
+            hashlib.sha256(audio).hexdigest(),
+        )
+        self.policy.assert_audio_allowed(context, audio)
+        if row["raw_text"] is None:
+            audio_format = {
+                "audio/wav": "wav",
+                "audio/webm": "webm",
+                "audio/mp4": "m4a",
+                "audio/mpeg": "mp3",
+            }.get(row["audio_type"])
+            if not audio_format:
+                raise ProviderFailure("Grievance audio is unavailable")
+            transcript = await self.registry.provider.transcribe(
+                context, audio, audio_format, row["input_language"], budget
+            )
+            if not transcript.signature:
+                raise ProviderFailure("Transcription provenance is unavailable")
+            context = replace(
+                context, transcript=transcript.text, transcript_signature=transcript.signature
+            )
+            await store_transcript(self.pool, scope, saver, context, row["audio_key"], transcript)
+        else:
+            context = replace(
+                context,
+                transcript=row["raw_text"],
+                transcript_signature=row["transcript_signature"],
+            )
+        self.policy.verify_transcript(context)
         return context
 
     async def __call__(self, scope, saver):

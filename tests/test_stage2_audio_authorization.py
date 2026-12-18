@@ -16,6 +16,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict
 
+from grp_app.agents.investigation import AgentInvestigator
 from grp_app.db.repositories.discovery import synthetic_context_is_current
 from grp_app.db.repositories.executions import DurableBudget
 from grp_app.db.repositories.tickets import register_submission
@@ -27,8 +28,8 @@ from grp_app.providers.openrouter import (
 )
 from grp_app.storage.local import StoredFile
 from grp_app.tools.registry import ControlledTools, ToolContext
-from grp_app.workers.authorization import SyntheticRunSelector
-from grp_app.workers.execution import SupervisorExecutor
+from grp_app.runtime.authorization import SyntheticRunSelector
+from grp_app.agents.supervisor.orchestration import SupervisorExecutor
 
 
 class Output(BaseModel):
@@ -184,7 +185,7 @@ def test_audio_requires_pinned_bytes_and_signed_transcript_across_restart(
                 assert await synthetic_context_is_current(conn, scope, context)
                 recovered = await executor._context(scope, budget, guard)
                 assert recovered == context and len(calls) == 1
-                finding, _ = await provider.investigate(
+                finding, _ = await AgentInvestigator(provider).investigate(
                     context,
                     "grievance_intake",
                     ControlledTools(Pool()).for_agent("grievance_intake", scope),
@@ -208,6 +209,101 @@ def test_audio_requires_pinned_bytes_and_signed_transcript_across_restart(
                 with pytest.raises(PrivacyDenied):
                     await executor._context(scope, budget, guard)
                 assert len(calls) == 2
+        finally:
+            await conn.rollback()
+            await conn.close()
+
+    if sys.platform == "win32":
+        asyncio.run(
+            exercise(), loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector())
+        )
+    else:
+        asyncio.run(exercise())
+
+
+@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+def test_consented_audio_transcription_persists_without_fixture_marker():
+    from grp_app.providers.openrouter import GrievancePolicy
+
+    async def exercise():
+        conn = await psycopg.AsyncConnection.connect(
+            host="127.0.0.1",
+            port=55435,
+            dbname="grp_dev",
+            user="grp_app",
+            password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+            row_factory=dict_row,
+        )
+
+        class Pool:
+            @asynccontextmanager
+            async def connection(self):
+                yield conn
+
+        class Storage:
+            def read(self, key):
+                return b"new fictional recording bytes"
+
+        class Guard:
+            def __init__(self):
+                self.lock = asyncio.Lock()
+                self.conn = conn
+
+        class Budget:
+            async def consume(self):
+                pass
+
+        try:
+            cur = await conn.execute(
+                """INSERT INTO grp.users (user_type_id,first_name,is_active)
+                   SELECT user_type_id,'Consent audio test',true FROM grp.user_type
+                   WHERE type_code='CITIZEN' RETURNING user_id"""
+            )
+            user_id = (await cur.fetchone())["user_id"]
+            audio = StoredFile(
+                "audio/" + uuid4().hex + ".webm", "test.webm", "audio/webm", 29, "AUDIO"
+            )
+            ticket = await register_submission(
+                conn,
+                user_id=user_id,
+                idempotency_key=uuid4(),
+                request_digest=hashlib.sha256(uuid4().bytes).digest(),
+                description=None,
+                language="en",
+                source_channel="WEB",
+                input_mode="VOICE",
+                audio=audio,
+                evidence=None,
+                external_ai_consent=True,
+            )
+            cur = await conn.execute(
+                "SELECT run_id FROM grp.ai_runs WHERE ticket_id=%s", (ticket.ticket_id,)
+            )
+            run_id = (await cur.fetchone())["run_id"]
+            token = uuid4()
+            await conn.execute(
+                """UPDATE grp.ai_runs SET status='RUNNING',lease_owner='test',lease_token=%s,
+                   lease_until=clock_timestamp()+interval '2 minutes' WHERE run_id=%s""",
+                (token, run_id),
+            )
+            scope = ToolContext(run_id, ticket.ticket_id, "test", token)
+            policy = GrievancePolicy(bytes([11]) * 32)
+            async with httpx.AsyncClient(
+                transport=httpx.MockTransport(
+                    lambda request: httpx.Response(
+                        200, json={"text": "A fictional lamp is broken", "model": "stt"}
+                    )
+                )
+            ) as client:
+                provider = AsyncOpenRouter(client, "test-key", "model", "stt", policy)
+                executor = SupervisorExecutor(
+                    Pool(), policy, type("Registry", (), {"provider": provider})(), None, Storage()
+                )
+                context = await executor._context(scope, Budget(), Guard())
+                assert context.transcript == "A fictional lamp is broken"
+                policy.verify_transcript(context)
+                recovered = await executor._context(scope, Budget(), Guard())
+                assert recovered.transcript == context.transcript
         finally:
             await conn.rollback()
             await conn.close()

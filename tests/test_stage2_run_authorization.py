@@ -13,7 +13,7 @@ from psycopg.types.json import Jsonb
 
 from grp_app.db.repositories.tickets import register_text
 from grp_app.providers.openrouter import SYNTHETIC_TEXT, SyntheticFixturePolicy
-from grp_app.workers.authorization import SyntheticRunSelector
+from grp_app.runtime.authorization import SyntheticRunSelector
 
 
 @pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
@@ -169,6 +169,69 @@ def test_invalid_marker_page_does_not_starve_later_authorized_run():
             assert await selector() is None
             assert await selector(only_run_id=valid_id) == valid_id
             assert await selector() == valid_id
+        finally:
+            await conn.rollback()
+            await conn.close()
+
+    if sys.platform == "win32":
+        asyncio.run(
+            exercise(), loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector())
+        )
+    else:
+        asyncio.run(exercise())
+
+
+@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+def test_citizen_consent_selects_arbitrary_content_without_fixture_markers():
+    from grp_app.db.repositories.tickets import register_submission
+    from grp_app.runtime.authorization import GrievanceRunSelector
+
+    async def exercise():
+        conn = await psycopg.AsyncConnection.connect(
+            host="127.0.0.1",
+            port=55435,
+            dbname="grp_dev",
+            user="grp_app",
+            password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+            row_factory=dict_row,
+        )
+
+        class Pool:
+            @asynccontextmanager
+            async def connection(self):
+                yield conn
+
+        try:
+            cur = await conn.execute(
+                """INSERT INTO grp.users (user_type_id,first_name,is_active)
+                   SELECT user_type_id,'Consent test',true FROM grp.user_type
+                   WHERE type_code='CITIZEN' RETURNING user_id"""
+            )
+            user_id = (await cur.fetchone())["user_id"]
+            selector = GrievanceRunSelector(Pool())
+            for consent in (False, True):
+                ticket = await register_submission(
+                    conn,
+                    user_id=user_id,
+                    idempotency_key=uuid4(),
+                    request_digest=hashlib.sha256(uuid4().bytes).digest(),
+                    description="A newly invented fictional lamp is broken near a market.",
+                    language="en",
+                    source_channel="WEB",
+                    input_mode="TEXT",
+                    audio=None,
+                    evidence=None,
+                    external_ai_consent=consent,
+                )
+                cur = await conn.execute(
+                    "SELECT run_id,input_data FROM grp.ai_runs WHERE ticket_id=%s",
+                    (ticket.ticket_id,),
+                )
+                row = await cur.fetchone()
+                assert row["input_data"] == {"external_ai_consent": consent}
+                assert (await selector(only_run_id=row["run_id"])) == (
+                    row["run_id"] if consent else None
+                )
         finally:
             await conn.rollback()
             await conn.close()

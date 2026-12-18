@@ -51,7 +51,7 @@ Accept a valid submission and persist a grievance with a unique reference before
 
 An unavailable provider, failed transcription or incomplete AI result must not cause an accepted grievance to disappear. Processing and assignment status must be truthful and recoverable.
 
-For authorized synthetic transcription in local development, OpenRouter may choose its inference provider while the request requires zero-data-retention and denies data collection. The application must not switch transcription models, claim provider pinning or process real citizen content externally without separate approval. Report actual transcription model provenance when available and reject reported mismatches; reasoning-provider fallback remains prohibited.
+For consented citizen and synthetic audio, OpenRouter may choose its inference provider while requests require zero-data-retention and deny data collection. Do not switch models or claim transcription provider pinning. Verify available model provenance and reject reported mismatches; reasoning-provider fallback remains prohibited.
 
 ### R-05 — AI understanding
 
@@ -102,7 +102,7 @@ The grievance workflow must recover from application or worker restart and tempo
 - Authenticate and authorize protected operations on the backend, including ticket retrieval and file access.
 - Validate all AI-derived identifiers and protected state changes against authoritative data. AI reasoning does not grant permissions.
 - Protect recordings, attachments, citizen information, credentials and sessions; do not leak sensitive content into logs or unauthorized responses.
-- External AI processing of actual citizen information requires applicable consent and separately recorded privacy authorization. Without that authorization or provider availability, accept valid grievances and preserve an honest pending state. Use authorized synthetic content for live-provider development tests.
+- The owner authorizes external processing of ordinary citizen grievance text and audio when the citizen consents. Persist and enforce consent; without it or a compatible privacy route, preserve the grievance with truthful pending status. Minimize transmitted context and exclude credentials, session tokens, OTPs and unrelated personal information.
 - Do not invent government policy, official responsibilities, statutory deadlines or privileges.
 - Maintain attributable audit information for sensitive operations and assignments.
 

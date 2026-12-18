@@ -15,7 +15,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from grp_app.tools.registry import ToolContext
 from grp_app.db.repositories.routing import RoutingOutcome, RoutingPersistence
-from grp_app.workers.checkpoints import CheckpointFactory, CheckpointOwnershipLost
+from grp_app.runtime.checkpoints import CheckpointFactory, CheckpointOwnershipLost
 
 
 class State(TypedDict):

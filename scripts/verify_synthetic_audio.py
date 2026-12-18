@@ -3,23 +3,23 @@
 import argparse
 import base64
 import json
+import hashlib
 
 import psycopg
 from psycopg.rows import dict_row
 
 from grp_app.config import AppConfig
 from grp_app.providers.openrouter import (
-    SYNTHETIC_TEXT,
     CertifiedFinding,
-    SyntheticContext,
-    SyntheticFixturePolicy,
+    GrievanceContext,
+    GrievancePolicy,
 )
 from grp_app.storage.local import LocalStorage
 
 
 def main(ticket_id):
     cfg = AppConfig()
-    policy = SyntheticFixturePolicy(
+    policy = GrievancePolicy(
         base64.b64decode(cfg.identity_binding_hmac_key.get_secret_value(), altchars=b"-_")
     )
     with psycopg.connect(cfg.psycopg_database_url, row_factory=dict_row) as conn:
@@ -39,14 +39,16 @@ def main(ticket_id):
         if len(audio) != row["file_size"]:
             print("Synthetic audio verification: original file does not match")
             return 1
-        marker, meta = row["input_data"]["synthetic_fixture"], row["input_data"]["transcript"]
-        context = SyntheticContext(
+        if row["input_data"].get("external_ai_consent") is not True:
+            print("Synthetic audio verification: consent unavailable")
+            return 1
+        meta = row["input_data"]["transcript"]
+        context = GrievanceContext(
             row["run_id"],
             row["ticket_id"],
             row["created_by_user_id"],
-            marker["fixture_id"],
-            marker["signature"],
-            SYNTHETIC_TEXT[marker["fixture_id"]],
+            "",
+            hashlib.sha256(audio).hexdigest(),
             row["raw_text"],
             meta["signature"],
         )
@@ -124,7 +126,7 @@ def main(ticket_id):
             print("Synthetic audio verification: audio found in checkpoint state")
             return 1
         print(
-            "Synthetic audio verification: pinned private file, signed transcript, assignment, activity and audit verified"
+            "Synthetic audio verification: private original file, signed transcript, assignment, activity and audit verified"
         )
         print(
             "Synthetic audio verification: specialist tool evidence, reasoning model and separate checkpoint namespaces verified"

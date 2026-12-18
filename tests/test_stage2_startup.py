@@ -5,7 +5,7 @@ import importlib.util
 from fastapi.testclient import TestClient
 
 from grp_app.main import app
-from grp_app.workers.checkpoints import CheckpointFactory
+from grp_app.runtime.checkpoints import CheckpointFactory
 
 
 def test_standalone_worker_entry_point_is_absent():
