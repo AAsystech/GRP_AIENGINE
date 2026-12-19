@@ -235,7 +235,9 @@ def test_serving_submissions_commit_and_are_idempotent(tmp_path):
                 == 422
             )
             assert len(list((tmp_path / "private" / "audio").iterdir())) == 1
-            with patch("grp_app.main.register_submission", new_callable=AsyncMock) as register:
+            with patch(
+                "grp_app.services.grievances.register_submission", new_callable=AsyncMock
+            ) as register:
                 register.side_effect = RuntimeError("injected failure")
                 failed = client.post(
                     "/api/v1/grievances", json=audio_payload | {"idempotency_key": str(uuid4())}

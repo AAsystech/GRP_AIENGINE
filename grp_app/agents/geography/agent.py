@@ -1,45 +1,27 @@
-from typing import TypedDict
+from pathlib import Path
 
-from langgraph.graph import END, START, StateGraph
 
+from grp_app.tools.registry import LOCATION_TOOLS
 from grp_app.agents.base import Agent
 from grp_app.agents.geography.schemas import GeographyResult
 
 
 class GeographyAgent(Agent):
+    instruction_directory = Path(__file__).parent
+    skill_file = "investigation.md"
+    permitted_tools = LOCATION_TOOLS | {"get_citizen_geography"}
     name = "geography"
     description = "Investigate incident geography using authoritative records."
     capabilities = ("location_discovery", "transliteration", "disambiguation")
     output_type = GeographyResult
 
+    @classmethod
+    def observe(cls, name, value, observed):
+        from .graph import observe
+
+        observe(name, value, observed)
+
     async def invoke(self, context, scope, prior, budget):
-        """Run this specialist's bounded investigation in its own subgraph."""
+        from .graph import run_graph
 
-        class State(TypedDict, total=False):
-            prepared: bool
-            completed: bool
-
-        result = []
-
-        def prepare(state: State):
-            tools = self.tools.for_agent(self.name, scope, self.max_tool_calls)
-            if "search_locations" not in tools.names():
-                raise ValueError("Required specialist tool is unavailable")
-            return {"prepared": True}
-
-        async def investigate(state: State):
-            if not state.get("prepared"):
-                raise ValueError("Specialist investigation was not prepared")
-            result.append(await super(GeographyAgent, self).invoke(context, scope, prior, budget))
-            return {"completed": True}
-
-        graph = StateGraph(State)
-        graph.add_node("prepare", prepare)
-        graph.add_node("investigate", investigate)
-        graph.add_edge(START, "prepare")
-        graph.add_edge("prepare", "investigate")
-        graph.add_edge("investigate", END)
-        final = await graph.compile(checkpointer=False).ainvoke({}, durability="async")
-        if not final.get("completed") or len(result) != 1:
-            raise ValueError("Specialist investigation did not complete")
-        return result[0]
+        return await run_graph(self, context, scope, prior, budget)

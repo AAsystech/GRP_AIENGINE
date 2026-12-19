@@ -17,8 +17,7 @@ async def store_transcript(pool, scope, guard, context, audio_key, result):
         async with conn.transaction():
             await lock_run(conn, scope)
             cur = await conn.execute(
-                """SELECT t.raw_text,r.input_data->'synthetic_fixture' AS marker,
-                          r.input_data->'external_ai_consent' AS consent,
+                """SELECT t.raw_text,r.input_data->'external_ai_consent' AS consent,
                           (SELECT count(*) FROM grp.ticket_attachments a WHERE a.ticket_id=t.ticket_id AND a.attachment_type='AUDIO') AS audio_count,
                           (SELECT a.file_url FROM grp.ticket_attachments a WHERE a.ticket_id=t.ticket_id
                            AND a.attachment_type='AUDIO' AND a.file_type IN ('audio/wav','audio/webm','audio/mp4','audio/mpeg')
@@ -35,12 +34,8 @@ async def store_transcript(pool, scope, guard, context, audio_key, result):
                 or row["raw_text"] is not None
                 or row["audio_count"] != 1
                 or row["audio_key"] != audio_key
-                or (isinstance(context, GrievanceContext) and row["consent"] is not True)
-                or (
-                    not isinstance(context, GrievanceContext)
-                    and row["marker"]
-                    != {"fixture_id": context.fixture_id, "signature": context.signature}
-                )
+                or not isinstance(context, GrievanceContext)
+                or row["consent"] is not True
             ):
                 raise ProviderFailure("Transcription source is unavailable")
             await conn.execute(

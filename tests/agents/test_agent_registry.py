@@ -44,15 +44,25 @@ def test_agent_invocation_uses_its_own_scoped_tools_and_schema(agent, schema, re
         provider = AsyncMock()
         registry = Stage2Registry(provider, ControlledTools(None))
         scope = ToolContext(uuid4(), 1, "synthetic", uuid4())
-        with patch(
-            "grp_app.agents.base.AgentInvestigator.investigate", new_callable=AsyncMock
-        ) as investigate:
-            investigate.return_value = ("finding", "metadata")
-            result = await registry.invoke(agent, "context", scope, [], "budget")
+        if agent in {"geography", "routing_assignment"}:
+            with patch(f"grp_app.agents.{agent}.graph.run_graph", new_callable=AsyncMock) as invoke:
+                invoke.return_value = ("finding", "metadata")
+                result = await registry.invoke(agent, "context", scope, [], "budget")
+            actual_agent, _, actual_scope, _, _ = invoke.await_args.args
+            assert actual_agent.name == agent and actual_scope == scope
+            assert actual_agent.output_type.__name__ == schema
+            names = actual_agent.permitted_tools
+        else:
+            with patch(
+                "grp_app.agents.base.AgentInvestigator.investigate", new_callable=AsyncMock
+            ) as invoke:
+                invoke.return_value = ("finding", "metadata")
+                result = await registry.invoke(agent, "context", scope, [], "budget")
+            args = invoke.await_args.args
+            assert args[1] == agent and args[2].context == scope
+            assert args[-1].__name__ == schema
+            names = args[2].names()
         assert result == ("finding", "metadata")
-        args = investigate.await_args.args
-        assert args[1] == agent and args[2].context == scope
-        assert required <= args[2].names() and not forbidden.intersection(args[2].names())
-        assert args[-1].__name__ == schema
+        assert required <= names and not forbidden.intersection(names)
 
     asyncio.run(exercise())

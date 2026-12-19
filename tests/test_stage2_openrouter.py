@@ -11,13 +11,15 @@ import pytest
 from pydantic import BaseModel, ConfigDict
 
 from grp_app.providers.openrouter import (
-    SYNTHETIC_SYSTEM,
-    SYNTHETIC_TEXT,
-    SYNTHETIC_TOOLS,
     AsyncOpenRouter,
     PrivacyDenied,
     ProviderFailure,
     ProviderTransient,
+)
+from scripts.synthetic_fixtures import (
+    SYNTHETIC_SYSTEM,
+    SYNTHETIC_TEXT,
+    SYNTHETIC_TOOLS,
     SyntheticContext,
     SyntheticFixturePolicy,
 )
@@ -509,7 +511,7 @@ def test_audio_authorization_is_bound_to_fixture_digest_and_run(monkeypatch):
     policy, context, _ = fixture()
     audio = b"fixed synthetic fixture"
     monkeypatch.setattr(
-        "grp_app.providers.openrouter.SYNTHETIC_WATER_AUDIO_SHA256",
+        "scripts.synthetic_fixtures.SYNTHETIC_WATER_AUDIO_SHA256",
         hashlib.sha256(audio).hexdigest(),
     )
     policy.assert_audio_allowed(context, audio)
@@ -540,7 +542,7 @@ def test_audio_fixture_requires_its_own_exact_digest_and_signature(
     context = SyntheticContext(run_id, 1, 2, fixture_id, marker, SYNTHETIC_TEXT[fixture_id])
     audio = b"synthetic webm"
     monkeypatch.setattr(
-        "grp_app.providers.openrouter." + digest_name,
+        "scripts.synthetic_fixtures." + digest_name,
         hashlib.sha256(audio).hexdigest(),
     )
     policy.assert_audio_allowed(context, audio)

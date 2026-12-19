@@ -11,7 +11,7 @@ The first priority is a working, persistent end-to-end experience. Establish the
 ## 2. Initial scope
 
 - Web and mobile citizen experiences, with English and Telugu support.
-- Initial service focus: Andhra Pradesh; Panchayati Raj and Rural Development, Education, and Health, Medical and Family Welfare.
+- Initial service focus: Andhra Pradesh and the available Panchayati Raj and Rural Development departments. Education and Health, Medical and Family Welfare are future expansions until authoritative reference data and eligible employees support them.
 - Use the existing database-backed countries, geographic hierarchy, departments, designations and employee jurisdictions. Do not hardcode the application to one state or an invented set of officials.
 - Preserve and adapt the existing passwordless identity and profile functionality to the consolidated database.
 - Deliver the complete grievance journey from authenticated submission to a persisted, valid employee assignment and citizen-visible tracking.

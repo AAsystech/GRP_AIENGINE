@@ -40,30 +40,30 @@ Resolve and lock a compatible dependency set against the checkpoint versions ini
 
 ## 3. Runtime and code structure
 
-```mermaid
-flowchart TD
-    UI[GRP_UI] --> API[FastAPI REST API]
-    subgraph APP[GRP_AIENGINE — one application process]
-        API --> AUTH[Identity and authorization]
-        API --> SVC[Business services]
-        WORKER[Async background worker] --> SUP[LangGraph Supervisor]
-        SUP <--> INTAKE[Grievance Intake Agent]
-        SUP <--> GEO[Geography Agent]
-        SUP <--> ROUTE[Routing Assignment Agent]
-        INTAKE --> TOOLS[Authorized tools and provider capabilities]
-        GEO --> TOOLS
-        ROUTE --> TOOLS
-        TOOLS --> SVC
-        AUTH --> REPO[Repositories]
-        SVC --> REPO
-        WORKER --> REPO
-        SUP --> CP[Native checkpointer]
-    end
-    REPO --> DB[(GRP_DB PostgreSQL)]
-    CP --> DB
-    AUTH --> OTP[MSG91]
-    TOOLS --> AI[OpenRouter]
-    SVC --> FILES[Private local storage]
+```text
+GRP_AIENGINE/
+??? AGENTS.md, README.md
+??? docs/                       # REQUIREMENTS, ARCHITECTURE, DECISIONS, DEVELOPMENT, BACKLOG
+??? grp_app/
+?   ??? main.py, config.py, challenge_crypto.py, identity_contracts.py
+?   ??? api/                    # auth, users, geography, grievances, staff, health, schemas
+?   ??? auth/                   # registration, login, restricted local employee login
+?   ??? db/                     # connection and SQL repositories
+?   ??? services/               # grievance and profile transaction coordination
+?   ??? providers/              # OpenRouter and MSG91
+?   ??? storage/                # private local storage and media validation
+?   ??? agents/                 # contracts, registry, shared investigation mechanics
+?   ?   ??? supervisor/         # agent, graph, state, schemas, prompts, skills
+?   ?   ??? grievance_intake/    # agent, context, schemas, prompts, skills
+?   ?   ??? geography/           # agent, graph, state, schemas, prompts, skills
+?   ?   ??? routing_assignment/  # agent, graph, state, schemas, prompts, skills
+?   ??? tools/                  # scoped tool registry and contracts
+?   ??? runtime/                # authorization, checkpoints, integrated worker
+??? contracts/openapi.json
+??? scripts/, tests/
+??? storage/                    # generated private files; ignored by Git
+??? .env.example, .gitignore, .python-version
+??? pyproject.toml, uv.lock
 ```
 
 Start the API and worker together from the GRP_AIENGINE repository root:

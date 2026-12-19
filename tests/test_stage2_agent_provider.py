@@ -19,12 +19,12 @@ from pydantic import BaseModel, ConfigDict
 from grp_app.db.repositories.tickets import register_text
 from grp_app.db.repositories.executions import DurableBudget, ExecutionHistory
 from grp_app.providers.openrouter import (
-    SYNTHETIC_TEXT,
     AsyncOpenRouter,
     PrivacyDenied,
-    SyntheticContext,
-    SyntheticFixturePolicy,
+    GrievanceContext,
+    GrievancePolicy,
 )
+from scripts.synthetic_fixtures import SYNTHETIC_TEXT
 from grp_app.tools.registry import ControlledTools, ToolContext
 
 
@@ -105,22 +105,19 @@ def test_agent_tool_conversation_revalidates_fixture_and_certifies_findings():
                 "SELECT run_id FROM grp.ai_runs WHERE ticket_id=%s", (ticket.ticket_id,)
             )
             run_id, token = (await cur.fetchone())["run_id"], uuid4()
-            policy = SyntheticFixturePolicy(bytes([5]) * 32)
-            signature = policy.issue_marker(run_id, ticket.ticket_id, citizen, "water_en")
+            policy = GrievancePolicy(bytes([5]) * 32)
             await conn.execute(
                 """UPDATE grp.ai_runs SET status='RUNNING',lease_owner='test',lease_token=%s,
                    lease_until=clock_timestamp()+interval '2 minutes',input_data=%s WHERE run_id=%s""",
                 (
                     token,
-                    Jsonb(
-                        {"synthetic_fixture": {"fixture_id": "water_en", "signature": signature}}
-                    ),
+                    Jsonb({"external_ai_consent": True}),
                     run_id,
                 ),
             )
             scope = ToolContext(run_id, ticket.ticket_id, "test", token)
-            context = SyntheticContext(
-                run_id, ticket.ticket_id, citizen, "water_en", signature, SYNTHETIC_TEXT["water_en"]
+            context = GrievanceContext(
+                run_id, ticket.ticket_id, citizen, SYNTHETIC_TEXT["water_en"]
             )
             tools = ControlledTools(Pool()).for_agent("routing_assignment", scope)
             async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:

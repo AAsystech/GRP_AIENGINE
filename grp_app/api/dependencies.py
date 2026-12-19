@@ -73,3 +73,14 @@ async def current_identity(connection, request: Request) -> dict:
     ):
         return principal
     raise HTTPException(status_code=401, detail="Authentication required")
+
+
+def check_identity_origin(request: Request) -> None:
+    origin = request.headers.get("origin")
+    permitted = {
+        value.strip()
+        for value in request.app.state.config.cors_allowed_origins.split(",")
+        if value.strip()
+    }
+    if origin and origin not in permitted:
+        raise HTTPException(status_code=403, detail="Request origin is not permitted")

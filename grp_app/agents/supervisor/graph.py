@@ -1,15 +1,14 @@
 """Run-scoped dynamic Supervisor graph and deterministic finalization."""
 
-import asyncio
-import hashlib
 import json
-from dataclasses import replace
-from typing import TypedDict
 from uuid import UUID, uuid5
 
 from langgraph.graph import END, START, StateGraph
 from pydantic import ValidationError
 
+from grp_app.agents.supervisor.state import SpecialistState, WorkflowState
+from grp_app.agents.supervisor.schemas import SupervisorRunInput, SupervisorRunOutput
+from grp_app.agents.grievance_intake.context import IntakeContextLoader
 from grp_app.agents.registry import (
     GeographyResult,
     IntakeResult,
@@ -18,34 +17,10 @@ from grp_app.agents.registry import (
 )
 from grp_app.db.repositories.executions import DurableBudget, ExecutionHistory
 from grp_app.db.repositories.routing import RoutingOutcome
-from grp_app.db.repositories.transcription import store_transcript
 from grp_app.providers.openrouter import (
     CertifiedFinding,
-    PrivacyDenied,
     ProviderFailure,
-    SyntheticContext,
-    GrievanceContext,
-    GrievancePolicy,
-    SYNTHETIC_TEXT,
 )
-
-
-class WorkflowState(TypedDict, total=False):
-    step: int
-    findings: list[dict]
-    decision: dict
-    route_execution_id: str
-    outcome: dict | None
-    intake: dict
-    geography: dict
-
-
-class SpecialistState(TypedDict, total=False):
-    step: int
-    agent: str
-    findings: list[dict]
-    output: dict
-    execution_id: str
 
 
 def unpack(item):
@@ -72,151 +47,17 @@ class SupervisorExecutor:
             routing,
             storage,
         )
+        self.context_loader = IntakeContextLoader(pool, policy, registry, storage)
 
     @property
     def ready(self) -> bool:
         return self.registry.provider.configured
 
     async def _context(self, scope, budget, saver):
-        if isinstance(self.policy, GrievancePolicy):
-            return await self._grievance_context(scope, budget, saver)
-        async with self.pool.connection() as conn:
-            cur = await conn.execute(
-                """SELECT t.created_by_user_id,t.raw_text,t.input_mode,t.input_language,
-                          r.input_data->'synthetic_fixture' AS marker,
-                          r.input_data->'transcript'->>'signature' AS transcript_signature,
-                          (SELECT count(*) FROM grp.ticket_attachments a WHERE a.ticket_id=t.ticket_id AND a.attachment_type='AUDIO') AS audio_count,
-                          (SELECT a.file_url FROM grp.ticket_attachments a WHERE a.ticket_id=t.ticket_id
-                           AND a.attachment_type='AUDIO' AND a.file_type IN ('audio/wav','audio/webm','audio/mp4','audio/mpeg')
-                           AND a.uploaded_by_user_id=t.created_by_user_id LIMIT 1) AS audio_key,
-                          (SELECT a.file_type FROM grp.ticket_attachments a WHERE a.ticket_id=t.ticket_id
-                           AND a.attachment_type='AUDIO' AND a.file_type IN ('audio/wav','audio/webm','audio/mp4','audio/mpeg')
-                           AND a.uploaded_by_user_id=t.created_by_user_id LIMIT 1) AS audio_type
-                   FROM grp.ai_runs r JOIN grp.tickets t ON t.ticket_id=r.ticket_id
-                   WHERE r.run_id=%s AND r.ticket_id=%s AND r.status='RUNNING'
-                     AND r.lease_owner=%s AND r.lease_token=%s AND r.lease_until>clock_timestamp()
-                     AND r.initiated_by_user_id=t.created_by_user_id AND t.input_mode IN ('TEXT','VOICE')""",
-                (scope.run_id, scope.ticket_id, scope.lease_owner, scope.lease_token),
-            )
-            row = await cur.fetchone()
-        if (
-            not row
-            or not isinstance(row["marker"], dict)
-            or set(row["marker"]) != {"fixture_id", "signature"}
-        ):
-            raise PrivacyDenied("External content is not authorized")
-        fixture_id = row["marker"]["fixture_id"]
-        source = row["raw_text"] if row["input_mode"] == "TEXT" else SYNTHETIC_TEXT.get(fixture_id)
-        context = SyntheticContext(
-            scope.run_id,
-            scope.ticket_id,
-            row["created_by_user_id"],
-            fixture_id,
-            row["marker"]["signature"],
-            source,
-        )
-        self.policy._check(context)
-        if row["input_mode"] == "VOICE":
-            if not self.storage or row["audio_count"] != 1 or not row["audio_key"]:
-                raise ProviderFailure("Synthetic audio is unavailable")
-            audio = await asyncio.to_thread(self.storage.read, row["audio_key"])
-            self.policy.assert_audio_allowed(context, audio)
-            if row["raw_text"] is None:
-                audio_format = {
-                    "audio/wav": "wav",
-                    "audio/webm": "webm",
-                    "audio/mp4": "m4a",
-                    "audio/mpeg": "mp3",
-                }.get(row["audio_type"])
-                if not audio_format:
-                    raise ProviderFailure("Synthetic audio is unavailable")
-                transcript = await self.registry.provider.transcribe(
-                    context, audio, audio_format, row["input_language"], budget
-                )
-                if not transcript.signature:
-                    raise ProviderFailure("Transcription provenance is unavailable")
-                context = replace(
-                    context, transcript=transcript.text, transcript_signature=transcript.signature
-                )
-                await store_transcript(
-                    self.pool, scope, saver, context, row["audio_key"], transcript
-                )
-            else:
-                context = replace(
-                    context,
-                    transcript=row["raw_text"],
-                    transcript_signature=row["transcript_signature"],
-                )
-            self.policy.verify_transcript(context)
-        return context
-
-    async def _grievance_context(self, scope, budget, saver):
-        async with self.pool.connection() as conn:
-            cur = await conn.execute(
-                """SELECT t.created_by_user_id,t.raw_text,t.input_mode,t.input_language,
-                          r.input_data->'transcript'->>'signature' AS transcript_signature,
-                          (SELECT count(*) FROM grp.ticket_attachments a WHERE a.ticket_id=t.ticket_id AND a.attachment_type='AUDIO') AS audio_count,
-                          (SELECT a.file_url FROM grp.ticket_attachments a WHERE a.ticket_id=t.ticket_id
-                           AND a.attachment_type='AUDIO' AND a.file_type IN ('audio/wav','audio/webm','audio/mp4','audio/mpeg')
-                           AND a.uploaded_by_user_id=t.created_by_user_id LIMIT 1) AS audio_key,
-                          (SELECT a.file_type FROM grp.ticket_attachments a WHERE a.ticket_id=t.ticket_id
-                           AND a.attachment_type='AUDIO' AND a.file_type IN ('audio/wav','audio/webm','audio/mp4','audio/mpeg')
-                           AND a.uploaded_by_user_id=t.created_by_user_id LIMIT 1) AS audio_type
-                   FROM grp.ai_runs r JOIN grp.tickets t ON t.ticket_id=r.ticket_id
-                   WHERE r.run_id=%s AND r.ticket_id=%s AND r.status='RUNNING'
-                     AND r.lease_owner=%s AND r.lease_token=%s AND r.lease_until>clock_timestamp()
-                     AND r.initiated_by_user_id=t.created_by_user_id AND t.input_mode IN ('TEXT','VOICE')
-                     AND r.input_data->'external_ai_consent'='true'::jsonb""",
-                (scope.run_id, scope.ticket_id, scope.lease_owner, scope.lease_token),
-            )
-            row = await cur.fetchone()
-        if not row:
-            raise PrivacyDenied("External content is not authorized")
-        if row["input_mode"] == "TEXT":
-            context = GrievanceContext(
-                scope.run_id, scope.ticket_id, row["created_by_user_id"], row["raw_text"]
-            )
-            self.policy._check(context)
-            return context
-        if not self.storage or row["audio_count"] != 1 or not row["audio_key"]:
-            raise ProviderFailure("Grievance audio is unavailable")
-        audio = await asyncio.to_thread(self.storage.read, row["audio_key"])
-        context = GrievanceContext(
-            scope.run_id,
-            scope.ticket_id,
-            row["created_by_user_id"],
-            "",
-            hashlib.sha256(audio).hexdigest(),
-        )
-        self.policy.assert_audio_allowed(context, audio)
-        if row["raw_text"] is None:
-            audio_format = {
-                "audio/wav": "wav",
-                "audio/webm": "webm",
-                "audio/mp4": "m4a",
-                "audio/mpeg": "mp3",
-            }.get(row["audio_type"])
-            if not audio_format:
-                raise ProviderFailure("Grievance audio is unavailable")
-            transcript = await self.registry.provider.transcribe(
-                context, audio, audio_format, row["input_language"], budget
-            )
-            if not transcript.signature:
-                raise ProviderFailure("Transcription provenance is unavailable")
-            context = replace(
-                context, transcript=transcript.text, transcript_signature=transcript.signature
-            )
-            await store_transcript(self.pool, scope, saver, context, row["audio_key"], transcript)
-        else:
-            context = replace(
-                context,
-                transcript=row["raw_text"],
-                transcript_signature=row["transcript_signature"],
-            )
-        self.policy.verify_transcript(context)
-        return context
+        return await self.context_loader._context(scope, budget, saver)
 
     async def __call__(self, scope, saver):
+        SupervisorRunInput(run_id=scope.run_id, ticket_id=scope.ticket_id)
         history = ExecutionHistory(self.pool, scope, saver)
         budget = DurableBudget(self.pool, scope, saver)
         await history.start(history.parent_id, "supervisor")
@@ -406,4 +247,6 @@ class SupervisorExecutor:
             geography=GeographyResult.model_validate(result["geography"], strict=True),
             guard=saver,
         )
-        return "completed"
+        return SupervisorRunOutput(
+            status="completed", routing_execution_id=UUID(result["route_execution_id"])
+        ).status

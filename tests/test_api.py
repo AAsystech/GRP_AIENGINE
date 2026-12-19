@@ -11,12 +11,12 @@ from fastapi import HTTPException
 import pytest
 
 from grp_app.db.connection import check_schema, create_pool, validate_database_url
-from grp_app.main import (
+from grp_app.main import app
+from grp_app.api.schemas import (
     GrievanceAttachmentUpload,
     GrievanceSubmitRequest,
     _decode_attachment,
     _decode_voice_input,
-    app,
 )
 
 
@@ -154,7 +154,7 @@ def test_provider_outage_during_login_verification_returns_safe_503_without_sess
         async def verify(self, challenge_id, contact, otp):
             raise RuntimeError("private provider detail")
 
-    monkeypatch.setattr("grp_app.main.LoginService", UnavailableIdentity)
+    monkeypatch.setattr("grp_app.api.auth.LoginService", UnavailableIdentity)
     with TestClient(app) as client:
         response = client.post(
             "/api/v1/identity/login/verify",
@@ -174,7 +174,7 @@ def test_identity_provider_failure_returns_safe_correlation_header(monkeypatch):
         async def verify(self, challenge_id, contact, otp):
             raise RuntimeError("private provider detail")
 
-    monkeypatch.setattr("grp_app.main.LoginService", UnavailableIdentity)
+    monkeypatch.setattr("grp_app.api.auth.LoginService", UnavailableIdentity)
     with TestClient(app) as client:
         response = client.post(
             "/api/v1/identity/login/verify",
@@ -236,7 +236,8 @@ def test_grievance_validation_never_echoes_private_submission_text():
 
 def test_liveness_remains_independent_of_database_readiness(monkeypatch):
     monkeypatch.setattr(
-        "grp_app.main.check_schema", AsyncMock(side_effect=RuntimeError("database unavailable"))
+        "grp_app.api.health.check_schema",
+        AsyncMock(side_effect=RuntimeError("database unavailable")),
     )
     with TestClient(app) as client:
         assert client.get("/health/live").status_code == 200
@@ -245,7 +246,7 @@ def test_liveness_remains_independent_of_database_readiness(monkeypatch):
 
 def test_readiness_fails_safely_without_database(monkeypatch):
     monkeypatch.setattr(
-        "grp_app.main.check_schema",
+        "grp_app.api.health.check_schema",
         AsyncMock(side_effect=RuntimeError("password should not appear")),
     )
     with TestClient(app) as client:
@@ -372,7 +373,7 @@ def test_retired_preview_and_submission_validation():
 
 def test_readiness_reports_database_after_schema_check(monkeypatch):
     check = AsyncMock()
-    monkeypatch.setattr("grp_app.main.check_schema", check)
+    monkeypatch.setattr("grp_app.api.health.check_schema", check)
     with TestClient(app) as client:
         response = client.get("/health/ready")
         assert response.status_code == 200
@@ -389,9 +390,8 @@ def test_worker_health_does_not_claim_unstarted_worker_is_ready():
 def test_malformed_provider_output_is_sanitized():
     import httpx
     from pydantic import BaseModel
-    from grp_app.providers.openrouter import (
-        AsyncOpenRouter,
-        ProviderFailure,
+    from grp_app.providers.openrouter import AsyncOpenRouter, ProviderFailure
+    from scripts.synthetic_fixtures import (
         SYNTHETIC_TEXT,
         SYNTHETIC_SYSTEM,
         SyntheticContext,

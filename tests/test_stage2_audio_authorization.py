@@ -13,23 +13,22 @@ import httpx
 import psycopg
 import pytest
 from psycopg.rows import dict_row
-from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict
 
 from grp_app.agents.investigation import AgentInvestigator
-from grp_app.db.repositories.discovery import synthetic_context_is_current
+from grp_app.db.repositories.discovery import grievance_context_is_current
 from grp_app.db.repositories.executions import DurableBudget
 from grp_app.db.repositories.tickets import register_submission
 from grp_app.providers.openrouter import (
     AsyncOpenRouter,
     PrivacyDenied,
     ProviderFailure,
-    SyntheticFixturePolicy,
+    GrievancePolicy,
 )
 from grp_app.storage.local import StoredFile
 from grp_app.tools.registry import ControlledTools, ToolContext
-from grp_app.runtime.authorization import SyntheticRunSelector
-from grp_app.agents.supervisor.orchestration import SupervisorExecutor
+from grp_app.runtime.authorization import GrievanceRunSelector
+from grp_app.agents.supervisor.graph import SupervisorExecutor
 
 
 class Output(BaseModel):
@@ -39,15 +38,10 @@ class Output(BaseModel):
 
 @pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
 @pytest.mark.parametrize(
-    ("fixture_id", "content_type", "extension", "digest_constant"),
-    [
-        ("water_guntur_en", "audio/wav", "wav", "SYNTHETIC_GUNTUR_AUDIO_SHA256"),
-        ("water_guntur_webm_en", "audio/webm", "webm", "SYNTHETIC_GUNTUR_WEBM_SHA256"),
-    ],
+    ("content_type", "extension"),
+    [("audio/wav", "wav"), ("audio/webm", "webm")],
 )
-def test_audio_requires_pinned_bytes_and_signed_transcript_across_restart(
-    monkeypatch, fixture_id, content_type, extension, digest_constant
-):
+def test_consented_audio_signed_transcript_across_restart(content_type, extension):
     async def exercise():
         conn = await psycopg.AsyncConnection.connect(
             host="127.0.0.1",
@@ -113,33 +107,15 @@ def test_audio_requires_pinned_bytes_and_signed_transcript_across_restart(
                 input_mode="VOICE",
                 audio=audio,
                 evidence=None,
+                external_ai_consent=True,
             )
             cur = await conn.execute(
                 "SELECT run_id FROM grp.ai_runs WHERE ticket_id=%s", (ticket.ticket_id,)
             )
             run_id, token = (await cur.fetchone())["run_id"], uuid4()
-            policy = SyntheticFixturePolicy(bytes([11]) * 32)
-            monkeypatch.setattr(
-                "grp_app.providers.openrouter." + digest_constant,
-                hashlib.sha256(Storage.content).hexdigest(),
-            )
-            signature = policy.issue_marker(run_id, ticket.ticket_id, citizen, fixture_id)
-            await conn.execute(
-                "UPDATE grp.ai_runs SET input_data=%s WHERE run_id=%s",
-                (
-                    Jsonb(
-                        {
-                            "synthetic_fixture": {
-                                "fixture_id": fixture_id,
-                                "signature": signature,
-                            }
-                        }
-                    ),
-                    run_id,
-                ),
-            )
+            policy = GrievancePolicy(bytes([11]) * 32)
             storage = Storage()
-            selector = SyntheticRunSelector(Pool(), policy, storage)
+            selector = GrievanceRunSelector(Pool())
             assert await selector(only_run_id=run_id) == run_id
             cur = await conn.execute(
                 """SELECT r.status,t.raw_text FROM grp.ai_runs r
@@ -148,9 +124,6 @@ def test_audio_requires_pinned_bytes_and_signed_transcript_across_restart(
             )
             assert await cur.fetchone() == {"status": "PENDING", "raw_text": None}
             assert storage.read(audio.key) == Storage.content
-            storage.content = b"tampered audio"
-            assert await selector(only_run_id=run_id) is None
-            storage.content = Storage.content
             await conn.execute(
                 """UPDATE grp.ai_runs SET status='RUNNING',lease_owner='test',lease_token=%s,
                    lease_until=clock_timestamp()+interval '2 minutes' WHERE run_id=%s""",
@@ -182,9 +155,13 @@ def test_audio_requires_pinned_bytes_and_signed_transcript_across_restart(
                 budget = DurableBudget(Pool(), scope, guard)
                 context = await executor._context(scope, budget, guard)
                 assert context.transcript == "Synthetic water pipe report" and len(calls) == 1
-                assert await synthetic_context_is_current(conn, scope, context)
+                assert await grievance_context_is_current(conn, scope, context)
                 recovered = await executor._context(scope, budget, guard)
                 assert recovered == context and len(calls) == 1
+                storage.content = b"tampered audio"
+                with pytest.raises(PrivacyDenied):
+                    await executor._context(scope, budget, guard)
+                storage.content = Storage.content
                 finding, _ = await AgentInvestigator(provider).investigate(
                     context,
                     "grievance_intake",

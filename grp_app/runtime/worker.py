@@ -10,6 +10,7 @@ from psycopg import Error as PsycopgError
 from psycopg_pool import PoolTimeout
 
 from grp_app.db.repositories import ai_runs
+from grp_app.db.repositories.checkpoints import check_connection
 from grp_app.providers.openrouter import ProviderFailure, ProviderTransient
 from grp_app.runtime.checkpoints import CheckpointOwnershipLost
 
@@ -90,8 +91,7 @@ class IntegratedWorker:
             # The checkpoint session is also the exclusive guard. A lost
             # connection cancels execution rather than allowing further writes.
             async with saver.lock:
-                await saver.conn.execute("SELECT 1")
-                await saver.conn.commit()
+                await check_connection(saver.conn)
             if not await ai_runs.renew(self.pool, run.scope):
                 raise CheckpointOwnershipLost("Run ownership is unavailable")
             self.last_poll = time.monotonic()

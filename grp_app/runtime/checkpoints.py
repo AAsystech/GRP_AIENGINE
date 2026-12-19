@@ -8,6 +8,7 @@ from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from psycopg.rows import dict_row
 
 from grp_app.tools.registry import ToolContext
+from grp_app.db.repositories import checkpoints as checkpoint_repository
 
 
 class CheckpointOwnershipLost(Exception):
@@ -34,31 +35,13 @@ class FencedPostgresSaver(AsyncPostgresSaver):
         # Row locking serializes a checkpoint commit with lease takeover. The
         # advisory lock is held by this very connection for its full lifetime.
         async with self.lock, self.conn.transaction():
-            cursor = await self.conn.execute(
-                """SELECT 1 FROM grp.ai_runs WHERE run_id=%s AND ticket_id=%s
-                   AND thread_id=%s AND status='RUNNING' AND lease_owner=%s
-                   AND lease_token=%s AND lease_until>clock_timestamp() FOR UPDATE""",
-                (
-                    self.scope.run_id,
-                    self.scope.ticket_id,
-                    str(self.scope.run_id),
-                    self.scope.lease_owner,
-                    self.scope.lease_token,
-                ),
-            )
-            if await cursor.fetchone() is None:
+            if not await checkpoint_repository.lock_owned_run(self.conn, self.scope):
                 raise CheckpointOwnershipLost("Checkpoint ownership is unavailable")
-            await self.conn.execute("SET LOCAL search_path TO langgraph, pg_catalog")
             async with self.conn.cursor(binary=True, row_factory=dict_row) as cursor:
                 yield cursor
             # A long checkpoint operation must not commit after its lease has
             # expired. Raising here rolls back the native saver's writes.
-            cursor = await self.conn.execute(
-                """SELECT 1 FROM grp.ai_runs WHERE run_id=%s AND status='RUNNING'
-                   AND lease_owner=%s AND lease_token=%s AND lease_until>clock_timestamp()""",
-                (self.scope.run_id, self.scope.lease_owner, self.scope.lease_token),
-            )
-            if await cursor.fetchone() is None:
+            if not await checkpoint_repository.lease_still_valid(self.conn, self.scope):
                 raise CheckpointOwnershipLost("Checkpoint ownership is unavailable")
 
     async def aget_tuple(self, config):
@@ -110,11 +93,7 @@ class CheckpointFactory:
             raise CheckpointOwnershipLost("Checkpoint scope is unavailable")
         async with self.pool.connection() as connection:
             try:
-                cursor = await connection.execute(
-                    "SELECT pg_try_advisory_lock(hashtextextended(%s, 0)) AS acquired",
-                    ("grp-checkpoint:" + str(scope.run_id),),
-                )
-                if not (await cursor.fetchone())["acquired"]:
+                if not await checkpoint_repository.try_advisory_lock(connection, scope.run_id):
                     raise CheckpointOwnershipLost("Checkpoint ownership is unavailable")
                 await connection.commit()
                 saver = FencedPostgresSaver(connection, scope)

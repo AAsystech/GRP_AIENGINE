@@ -19,15 +19,11 @@ from grp_app.agents.registry import (
     SupervisorDecision,
 )
 from grp_app.db.repositories.tickets import register_text
-from grp_app.providers.openrouter import (
-    CertifiedFinding,
-    ProviderResult,
-    SYNTHETIC_TEXT,
-    SyntheticFixturePolicy,
-)
+from grp_app.providers.openrouter import CertifiedFinding, ProviderResult, GrievancePolicy
+from scripts.synthetic_fixtures import SYNTHETIC_TEXT
 from grp_app.tools.registry import ToolContext
 from grp_app.runtime.checkpoints import CheckpointFactory
-from grp_app.agents.supervisor.orchestration import SupervisorExecutor
+from grp_app.agents.supervisor.graph import SupervisorExecutor
 
 
 class StoppedBeforeBusinessWrite(Exception):
@@ -87,21 +83,13 @@ def test_supervisor_graph_delegates_dynamically_and_reaches_persistence_boundary
                         "SELECT run_id FROM grp.ai_runs WHERE ticket_id=%s", (ticket_id,)
                     )
                     run_id = (await cur.fetchone())["run_id"]
-                    policy = SyntheticFixturePolicy(bytes([4]) * 32)
-                    signature = policy.issue_marker(run_id, ticket_id, user_id, "water_en")
+                    policy = GrievancePolicy(bytes([4]) * 32)
                     await conn.execute(
                         """UPDATE grp.ai_runs SET status='RUNNING',lease_owner='test',lease_token=%s,
                            lease_until=clock_timestamp()+interval '2 minutes',input_data=%s WHERE run_id=%s""",
                         (
                             token,
-                            Jsonb(
-                                {
-                                    "synthetic_fixture": {
-                                        "fixture_id": "water_en",
-                                        "signature": signature,
-                                    }
-                                }
-                            ),
+                            Jsonb({"external_ai_consent": True}),
                             run_id,
                         ),
                     )

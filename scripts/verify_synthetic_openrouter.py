@@ -13,6 +13,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from grp_app.config import AppConfig
 from grp_app.providers.openrouter import (
+    AsyncOpenRouter,
+    PrivacyDenied,
+    ProviderFailure,
+    ProviderTransient,
+)
+from scripts.synthetic_fixtures import (
     SYNTHETIC_SYSTEM,
     SYNTHETIC_GUNTUR_AUDIO_SHA256,
     SYNTHETIC_GUNTUR_WEBM_SHA256,
@@ -24,10 +30,6 @@ from grp_app.providers.openrouter import (
     SYNTHETIC_TELUGU_ROAD_GENERIC_SHA256,
     SYNTHETIC_TEXT,
     SYNTHETIC_TOOLS,
-    AsyncOpenRouter,
-    PrivacyDenied,
-    ProviderFailure,
-    ProviderTransient,
     SyntheticContext,
     SyntheticFixturePolicy,
 )

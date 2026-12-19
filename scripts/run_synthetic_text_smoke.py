@@ -16,7 +16,7 @@ from psycopg.rows import dict_row
 from grp_app.config import AppConfig
 from grp_app.identity_contracts import new_session_token, session_digest
 from grp_app.main import app
-from grp_app.providers.openrouter import (
+from scripts.synthetic_fixtures import (
     SYNTHETIC_GUNTUR_AUDIO_SHA256,
     SYNTHETIC_GUNTUR_WEBM_SHA256,
     SYNTHETIC_GUNTUR_PRONUNCIATION_SHA256,
@@ -38,6 +38,7 @@ def main(
     road: bool = False,
     case: str | None = None,
     unlisted: bool = False,
+    unlisted_audio: bool = False,
 ):
     config = AppConfig()
     label = "audio" if audio_path else "Telugu text" if telugu else "text"
@@ -81,8 +82,10 @@ def main(
             fixture = "road_te_generic"
             label = "Telugu audio"
         elif audio_digest != SYNTHETIC_GUNTUR_AUDIO_SHA256:
-            print("Synthetic audio smoke: fixture digest mismatch", flush=True)
-            return 1
+            if not unlisted_audio or audio_path.suffix.lower() not in {".wav", ".webm"}:
+                print("Synthetic audio smoke: fixture digest mismatch", flush=True)
+                return 1
+            audio_format = audio_path.suffix.lower().lstrip(".")
     if not config.openrouter_api_key.get_secret_value().strip():
         print(f"Synthetic {label} smoke: AI provider credential unavailable", flush=True)
         return 1
@@ -228,6 +231,11 @@ if __name__ == "__main__":
         parser.add_argument("--road", action="store_true")
         parser.add_argument("--unlisted", action="store_true")
         parser.add_argument(
+            "--unlisted-audio",
+            action="store_true",
+            help="Use an explicitly authorized fictional audio file",
+        )
+        parser.add_argument(
             "--case",
             choices=[
                 "waste_guntur_en",
@@ -238,6 +246,8 @@ if __name__ == "__main__":
             ],
         )
         args = parser.parse_args()
+        if args.unlisted_audio and not args.audio:
+            parser.error("--unlisted-audio requires --audio")
         if (
             sum(
                 bool(value)
@@ -268,6 +278,7 @@ if __name__ == "__main__":
                 args.road,
                 args.case,
                 args.unlisted,
+                args.unlisted_audio,
             )
         )
     except Exception:

@@ -20,7 +20,7 @@ from grp_app.main import app
 from scripts.verify_synthetic_audio import main as verify_audio
 
 
-def main(audio_path: Path | None = None):
+def main(audio_path: Path | None = None, during_specialist: bool = False):
     config = AppConfig()
     marker = uuid4()
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -41,6 +41,7 @@ def main(audio_path: Path | None = None):
         initial_ids = set()
         checkpoint_id = None
         transcript_signature = None
+        child_checkpoint = None
         while time.monotonic() < deadline:
             with psycopg.connect(config.psycopg_database_url, row_factory=dict_row) as conn:
                 row = conn.execute(
@@ -65,12 +66,30 @@ def main(audio_path: Path | None = None):
                            ORDER BY checkpoint_id DESC LIMIT 1""",
                         (row["thread_id"],),
                     ).fetchone()
+                    specialist = None
+                    if during_specialist:
+                        running = conn.execute(
+                            """SELECT 1 FROM grp.ai_agent_executions WHERE run_id=%s
+                               AND agent_name IN ('geography','routing_assignment') AND status='RUNNING'""",
+                            (row["run_id"],),
+                        ).fetchone()
+                        if running:
+                            specialist = conn.execute(
+                                """SELECT checkpoint_ns,checkpoint_id,CAST(metadata->>'step' AS integer) AS step
+                                   FROM langgraph.checkpoints WHERE thread_id=%s
+                                   AND checkpoint_ns LIKE '%%|investigate:%%'
+                                   AND CAST(metadata->>'step' AS integer)>=1
+                                   ORDER BY checkpoint_id DESC LIMIT 1""",
+                                (row["thread_id"],),
+                            ).fetchone()
                     if (
                         row["status"] == "RUNNING"
                         and completed
                         and checkpoint
+                        and (not during_specialist or specialist)
                         and (audio_path is None or row["transcript_signature"])
                     ):
+                        child_checkpoint = specialist
                         initial_ids = {item["execution_id"] for item in completed}
                         checkpoint_id = checkpoint["checkpoint_id"]
                         transcript_signature = row["transcript_signature"]
@@ -130,6 +149,30 @@ def main(audio_path: Path | None = None):
                             "SELECT 1 FROM langgraph.checkpoints WHERE thread_id=%s AND checkpoint_ns='' AND checkpoint_id=%s",
                             (run["thread_id"], checkpoint_id),
                         ).fetchone()
+                        child_advanced = True
+                        if child_checkpoint:
+                            child_advanced = bool(
+                                conn.execute(
+                                    """SELECT 1 FROM langgraph.checkpoints WHERE thread_id=%s AND checkpoint_ns=%s
+                                   AND checkpoint_id=%s AND CAST(metadata->>'step' AS integer)=%s""",
+                                    (
+                                        run["thread_id"],
+                                        child_checkpoint["checkpoint_ns"],
+                                        child_checkpoint["checkpoint_id"],
+                                        child_checkpoint["step"],
+                                    ),
+                                ).fetchone()
+                            ) and bool(
+                                conn.execute(
+                                    """SELECT 1 FROM langgraph.checkpoints WHERE thread_id=%s AND checkpoint_ns=%s
+                                   AND CAST(metadata->>'step' AS integer)>%s""",
+                                    (
+                                        run["thread_id"],
+                                        child_checkpoint["checkpoint_ns"],
+                                        child_checkpoint["step"],
+                                    ),
+                                ).fetchone()
+                            )
                         current = conn.execute(
                             "SELECT count(*) AS count FROM grp.ticket_assignments WHERE ticket_id=%s AND unassigned_at IS NULL",
                             (ticket_id,),
@@ -138,6 +181,7 @@ def main(audio_path: Path | None = None):
                         run["attempt_count"] < 2
                         or present != len(initial_ids)
                         or not saved
+                        or not child_advanced
                         or current != 1
                         or data.get("routing_state") != "ASSIGNED"
                         or (
@@ -184,7 +228,9 @@ if __name__ == "__main__":
     try:
         parser = argparse.ArgumentParser()
         parser.add_argument("--audio", type=Path)
-        raise SystemExit(main(parser.parse_args().audio))
+        parser.add_argument("--during-specialist", action="store_true")
+        args = parser.parse_args()
+        raise SystemExit(main(args.audio, args.during_specialist))
     except Exception:
         print("Live restart check: local execution unavailable", flush=True)
         raise SystemExit(1) from None

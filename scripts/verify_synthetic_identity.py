@@ -20,15 +20,13 @@ if "--grievance" not in sys.argv:
 import psycopg  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from psycopg.rows import dict_row  # noqa: E402
-from psycopg.types.json import Jsonb  # noqa: E402
 
 from grp_app.config import AppConfig  # noqa: E402
 from grp_app.main import app  # noqa: E402
 from grp_app.providers.msg91 import Msg91Error  # noqa: E402
-from grp_app.providers.openrouter import (  # noqa: E402
+from scripts.synthetic_fixtures import (
     SYNTHETIC_GUNTUR_AUDIO_SHA256,
     SYNTHETIC_TEXT,
-    SyntheticFixturePolicy,
 )
 
 
@@ -197,6 +195,7 @@ def main(grievance=False, audio_path=None):
                         "input_mode": "VOICE" if audio else "TEXT",
                         "language": "en",
                         "source_channel": "WEB",
+                        "external_ai_consent": True,
                     }
                     if audio:
                         payload.update(
@@ -214,40 +213,11 @@ def main(grievance=False, audio_path=None):
                     )
                     ticket_id = submission.json()["ticket_id"]
                     with psycopg.connect(config.psycopg_database_url, row_factory=dict_row) as conn:
-                        with conn.transaction():
-                            run = conn.execute(
-                                """SELECT run_id FROM grp.ai_runs WHERE ticket_id=%s
-                                   AND initiated_by_user_id=%s AND status='PENDING' FOR UPDATE""",
-                                (ticket_id, user_id),
-                            ).fetchone()
-                            require(run is not None, "synthetic run unavailable")
-                            policy = SyntheticFixturePolicy(
-                                base64.b64decode(
-                                    config.identity_binding_hmac_key.get_secret_value(),
-                                    altchars=b"-_",
-                                )
-                            )
-                            signature = policy.issue_marker(
-                                run["run_id"], ticket_id, user_id, "water_guntur_en"
-                            )
-                            conn.execute(
-                                "UPDATE grp.ai_runs SET input_data=%s WHERE run_id=%s",
-                                (
-                                    Jsonb(
-                                        {
-                                            "synthetic_fixture": {
-                                                "fixture_id": "water_guntur_en",
-                                                "signature": signature,
-                                            }
-                                        }
-                                    ),
-                                    run["run_id"],
-                                ),
-                            )
-                    print(
-                        f"Synthetic identity and grievance: ticket {ticket_id} registered; processing",
-                        flush=True,
-                    )
+                        run = conn.execute(
+                            "SELECT run_id FROM grp.ai_runs WHERE ticket_id=%s AND initiated_by_user_id=%s",
+                            (ticket_id, user_id),
+                        ).fetchone()
+                        require(run is not None, "synthetic run unavailable")
                     deadline = time.monotonic() + 300
                     while time.monotonic() < deadline:
                         response = client.get(f"/api/v1/grievances/{ticket_id}")

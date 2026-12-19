@@ -3,7 +3,6 @@
 import json
 import logging
 import re
-from pathlib import Path
 
 from pydantic import BaseModel
 
@@ -13,8 +12,7 @@ from grp_app.providers.openrouter import (
     ProviderFailure,
     ProviderResult,
     PrivacyDenied,
-    SyntheticContext,
-    SyntheticFixturePolicy,
+    GrievanceContext,
     EvidencePolicy,
 )
 
@@ -40,18 +38,23 @@ class AgentInvestigator:
 
     async def investigate(
         self,
-        context: SyntheticContext,
+        context: GrievanceContext,
         agent: str,
         tools,
         prior: list[CertifiedFinding],
         budget: CallBudget,
         output_type: type[BaseModel],
+        *,
+        instructions: str | None = None,
     ) -> tuple[CertifiedFinding, ProviderResult]:
         """Build a bounded conversation solely from certified results and scoped tools."""
         from grp_app.tools.registry import AgentTools, ToolDenied
-        from grp_app.db.repositories.discovery import synthetic_context_is_current
+        from grp_app.db.repositories.discovery import grievance_context_is_current
+        from grp_app.agents.registry import AGENTS
 
-        if not isinstance(self.policy, (SyntheticFixturePolicy, EvidencePolicy)):
+        definition = next((item for item in AGENTS if item.name == agent), None)
+
+        if not isinstance(self.policy, EvidencePolicy):
             raise PrivacyDenied("External content is not authorized")
         self.policy._check(context)
         if context.transcript is not None:
@@ -63,12 +66,12 @@ class AgentInvestigator:
             or tools.agent != agent
             or tools.context.run_id != context.run_id
             or tools.context.ticket_id != context.ticket_id
-            or agent not in {"supervisor", "grievance_intake", "geography", "routing_assignment"}
+            or definition is None
             or len(prior) > 10
         ):
             raise PrivacyDenied("External content is not authorized")
         async with tools.pool.connection() as conn:
-            if not await synthetic_context_is_current(conn, tools.context, context):
+            if not await grievance_context_is_current(conn, tools.context, context):
                 raise PrivacyDenied("External content is not authorized")
         previous = []
         for finding in prior:
@@ -77,20 +80,9 @@ class AgentInvestigator:
                 previous.append({"agent": finding.agent, "result": json.loads(finding.content)})
             except (ValueError, TypeError):
                 raise PrivacyDenied("External content is not authorized") from None
-        prompt_path = (
-            Path(__file__).resolve().parents[1] / "agents" / agent / "prompts" / "system.md"
-        )
-        prompt = prompt_path.read_text(encoding="utf-8")
-        skills = {
-            "supervisor": "orchestration",
-            "grievance_intake": "understanding",
-            "geography": "investigation",
-            "routing_assignment": "selection",
-        }
-        skill = (prompt_path.parent.parent / "skills" / (skills[agent] + ".md")).read_text(
-            encoding="utf-8"
-        )
-        prompt = prompt + "\n" + skill
+        if instructions is None:
+            instructions = definition.instructions()
+        prompt = instructions
         if not prompt or len(prompt) > 12000:
             raise ProviderFailure("Agent instructions are unavailable")
         messages = [
@@ -125,36 +117,7 @@ class AgentInvestigator:
         responses = []
         corrections = 0
         force_final = False
-        observed = {"locations": set(), "departments": set(), "employees": set()}
-
-        def record_identifiers(name, value):
-            if isinstance(value, list):
-                for item in value:
-                    record_identifiers(name, item)
-            elif isinstance(value, dict):
-                for key, item in value.items():
-                    if type(item) is int and item > 0:
-                        if agent == "geography" and key == "org_unit_id":
-                            observed["locations"].add(item)
-                        if (
-                            agent == "routing_assignment"
-                            and key == "department_id"
-                            and name in {"list_departments", "get_department_details"}
-                        ):
-                            observed["departments"].add(item)
-                        if (
-                            agent == "routing_assignment"
-                            and key == "user_id"
-                            and name
-                            in {
-                                "search_employees",
-                                "get_employee_details",
-                                "get_employee_jurisdiction",
-                            }
-                        ):
-                            observed["employees"].add(item)
-                    if isinstance(item, (list, dict)):
-                        record_identifiers(name, item)
+        observed = {"locations": [], "departments": [], "employees": []}
 
         while True:
             final_call = local_budget.calls >= 9 or force_final
@@ -190,7 +153,7 @@ class AgentInvestigator:
             responses.append(result)
             if result.output is not None:
                 content = result.output.model_dump_json()
-                evidence = {key: sorted(values) for key, values in observed.items()}
+                evidence = {key: sorted(set(values)) for key, values in observed.items()}
                 signature = self.policy._finding_signature(context, agent, content, evidence)
 
                 def total(name):
@@ -257,7 +220,7 @@ class AgentInvestigator:
                     if category == "limit":
                         force_final = True
                     value = {"error": "Tool request could not be used; adjust the investigation."}
-                record_identifiers(call.name, value)
+                definition.observe(call.name, value, observed)
                 messages.append(
                     {
                         "role": "tool",
