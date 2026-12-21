@@ -1,4 +1,4 @@
-"""Bounded asynchronous OpenRouter calls with explicit synthetic-content authorization."""
+"""Bounded asynchronous OpenRouter calls with consent and evidence authorization."""
 
 import asyncio
 import base64

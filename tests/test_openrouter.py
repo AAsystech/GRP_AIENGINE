@@ -12,16 +12,12 @@ from pydantic import BaseModel, ConfigDict
 
 from grp_app.providers.openrouter import (
     AsyncOpenRouter,
+    CertifiedFinding,
+    GrievanceContext,
+    GrievancePolicy,
     PrivacyDenied,
     ProviderFailure,
     ProviderTransient,
-)
-from scripts.synthetic_fixtures import (
-    SYNTHETIC_SYSTEM,
-    SYNTHETIC_TEXT,
-    SYNTHETIC_TOOLS,
-    SyntheticContext,
-    SyntheticFixturePolicy,
 )
 
 
@@ -41,18 +37,24 @@ class Budget:
 
 
 def fixture():
-    policy = SyntheticFixturePolicy(bytes([7]) * 32)
-    run_id = uuid4()
-    marker = policy.issue_marker(run_id, 1, 2, "water_en")
-    context = SyntheticContext(run_id, 1, 2, "water_en", marker, SYNTHETIC_TEXT["water_en"])
+    policy = GrievancePolicy(bytes([7]) * 32)
+    context = GrievanceContext(uuid4(), 1, 2, "There is a water leak near my home.")
     messages = [
-        {"role": "system", "content": SYNTHETIC_SYSTEM},
+        {"role": "system", "content": "Summarize the reported issue."},
         {"role": "user", "content": context.source_text},
     ]
     return policy, context, messages
 
 
-def test_synthetic_reasoning_is_scoped_and_privacy_filtered():
+def audio_fixture(audio=b"recorded grievance audio"):
+    policy = GrievancePolicy(bytes([7]) * 32)
+    context = GrievanceContext(
+        uuid4(), 1, 2, "", audio_digest=hashlib.sha256(audio).hexdigest()
+    )
+    return policy, context, audio
+
+
+def test_reasoning_is_scoped_and_privacy_filtered():
     async def exercise():
         seen = []
 
@@ -64,7 +66,7 @@ def test_synthetic_reasoning_is_scoped_and_privacy_filtered():
                 200,
                 json={
                     "model": "openai/gpt-6-luna",
-                    "provider": "synthetic-provider",
+                    "provider": "approved-provider",
                     "choices": [{"message": {"content": '{"title":"Water leak"}'}}],
                     "usage": {"prompt_tokens": 4, "completion_tokens": 3, "cost": 0.01},
                 },
@@ -86,17 +88,18 @@ def test_synthetic_reasoning_is_scoped_and_privacy_filtered():
                 "require_parameters": True,
                 "allow_fallbacks": False,
             }
+            policy.assert_text_allowed(replace(context, run_id=uuid4()), messages)
+            policy.assert_text_allowed(replace(context, ticket_id=3), messages)
             for bad_context, bad_messages in [
-                (replace(context, signature="0" * 64), messages),
-                (replace(context, ticket_id=3), messages),
-                (replace(context, source_text="Private citizen input"), messages),
-                (context, [{"role": "system", "content": "Private system input"}, messages[1]]),
+                (replace(context, user_id=0), messages),
+                (replace(context, source_text=""), messages),
+                (context, []),
             ]:
                 with pytest.raises(PrivacyDenied):
                     await provider.reason(bad_context, bad_messages, budget, output_type=Output)
             with pytest.raises(PrivacyDenied):
                 await provider.reason(context, messages, budget, tools=[{"private": "data"}])
-            assert len(seen) == 1 and "Private citizen input" not in repr(context)
+            assert len(seen) == 1
 
     asyncio.run(exercise())
 
@@ -149,7 +152,7 @@ def test_reasoning_rejects_unexpected_reported_model():
                 200,
                 json={
                     "model": "other-model",
-                    "choices": [{"message": {"content": '{"title":"Synthetic"}'}}],
+                    "choices": [{"message": {"content": '{"title":"Other model"}'}}],
                 },
             )
 
@@ -209,14 +212,20 @@ def test_native_tool_calls_and_malformed_response_are_bounded():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             provider = AsyncOpenRouter(client, "test-key", "model", "stt", policy)
             result = await provider.reason(
-                context, messages, Budget(), tools=SYNTHETIC_TOOLS, require_tool=True
+                context, messages, Budget(), tools=[{
+                    "type": "function",
+                    "function": {
+                        "name": "search_locations",
+                        "parameters": {"type": "object", "properties": {"query": {"type": "string"}}},
+                    },
+                }], require_tool=True
             )
             assert result.tool_calls[0].name == "search_locations"
             assert requests[0]["tool_choice"] == "required"
             with pytest.raises(ProviderFailure):
                 await provider.reason(context, messages, Budget(), require_tool=True)
             with pytest.raises(ProviderFailure):
-                await provider.reason(context, messages, Budget(), tools=SYNTHETIC_TOOLS)
+                await provider.reason(context, messages, Budget(), tools=[])
             with pytest.raises(ProviderFailure) as error:
                 await provider.reason(context, messages, Budget(), output_type=Output)
             assert "private malformed output" not in str(error.value)
@@ -323,7 +332,8 @@ def test_agent_budget_exhausted_before_a_new_request_is_terminal():
 
 def test_transcription_requires_authorization_and_preserves_usage():
     async def exercise():
-        policy, context, _ = fixture()
+        audio = b"recorded grievance audio"
+        policy, context, _ = audio_fixture(audio)
         calls = []
 
         def handler(request):
@@ -331,7 +341,7 @@ def test_transcription_requires_authorization_and_preserves_usage():
             return httpx.Response(
                 200,
                 json={
-                    "text": "Synthetic transcript",
+                    "text": "Water is leaking near the road.",
                     "model": "stt",
                     "usage": {
                         "seconds": 2.0,
@@ -342,18 +352,20 @@ def test_transcription_requires_authorization_and_preserves_usage():
                 },
             )
 
-        class TestOnlyPolicy:
-            def assert_audio_allowed(self, context, audio):
-                assert audio == b"synthetic-audio"
-
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             blocked = AsyncOpenRouter(client, "test-key", "model", "stt", policy)
             with pytest.raises(PrivacyDenied):
-                await blocked.transcribe(context, b"synthetic-audio", "wav", "en", Budget())
-            injected = AsyncOpenRouter(client, "test-key", "model", "stt", TestOnlyPolicy())
-            result = await injected.transcribe(context, b"synthetic-audio", "webm", "te", Budget())
+                await blocked.transcribe(
+                    replace(context, audio_digest=hashlib.sha256(b"different audio").hexdigest()),
+                    audio,
+                    "wav",
+                    "en",
+                    Budget(),
+                )
+            provider = AsyncOpenRouter(client, "test-key", "model", "stt", policy)
+            result = await provider.transcribe(context, audio, "webm", "te", Budget())
             assert (
-                result.text == "Synthetic transcript"
+                result.text == "Water is leaking near the road."
                 and result.duration_seconds == 2.0
                 and result.cost == 0.003
                 and result.input_tokens == 12
@@ -363,10 +375,7 @@ def test_transcription_requires_authorization_and_preserves_usage():
             assert request.url.path.endswith("/audio/transcriptions")
             assert request.headers["authorization"] == "Bearer test-key"
             assert payload["language"] == "te"
-            assert payload["input_audio"] == {
-                "format": "webm",
-                "data": base64.b64encode(b"synthetic-audio").decode("ascii"),
-            }
+            assert payload["input_audio"] == {"format": "webm", "data": base64.b64encode(audio).decode("ascii")}
             assert payload["model"] == "stt"
             assert "models" not in payload
             assert payload["provider"] == {"zdr": True, "data_collection": "deny"}
@@ -376,25 +385,21 @@ def test_transcription_requires_authorization_and_preserves_usage():
 
 def test_transcription_rejects_empty_provider_output():
     async def exercise():
-        _, context, _ = fixture()
-
-        class TestOnlyPolicy:
-            def assert_audio_allowed(self, context, audio):
-                assert audio == b"synthetic-audio"
+        policy, context, audio = audio_fixture()
 
         async with httpx.AsyncClient(
             transport=httpx.MockTransport(lambda request: httpx.Response(200, json={"text": " "}))
         ) as client:
-            provider = AsyncOpenRouter(client, "test-key", "model", "stt", TestOnlyPolicy())
+            provider = AsyncOpenRouter(client, "test-key", "model", "stt", policy)
             with pytest.raises(ProviderFailure, match="invalid response"):
-                await provider.transcribe(context, b"synthetic-audio", "webm", "te", Budget())
+                await provider.transcribe(context, audio, "webm", "te", Budget())
 
     asyncio.run(exercise())
 
 
 def test_transcription_uses_verified_generation_metadata_and_rejects_mismatch():
     async def exercise():
-        policy, context, _ = fixture()
+        policy, context, audio = audio_fixture()
         for model in ("stt", "other-model"):
             calls = []
 
@@ -403,36 +408,32 @@ def test_transcription_uses_verified_generation_metadata_and_rejects_mismatch():
                 if request.method == "POST":
                     return httpx.Response(
                         200,
-                        headers={"x-generation-id": "gen-synthetic"},
-                        json={"text": "Synthetic transcript"},
+                        headers={"x-generation-id": "gen-42"},
+                        json={"text": "Water is leaking near the road."},
                     )
-                assert request.url.params["id"] == "gen-synthetic"
+                assert request.url.params["id"] == "gen-42"
                 return httpx.Response(
                     200,
                     json={
                         "data": {
-                            "id": "gen-synthetic",
+                            "id": "gen-42",
                             "model": model,
-                            "provider_name": "synthetic",
+                            "provider_name": "approved-provider",
                         }
                     },
                 )
 
-            class TestOnlyPolicy:
-                def assert_audio_allowed(self, context, audio):
-                    assert audio == b"synthetic-audio"
-
             async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-                provider = AsyncOpenRouter(client, "test-key", "model", "stt", TestOnlyPolicy())
+                provider = AsyncOpenRouter(client, "test-key", "model", "stt", policy)
                 if model == "stt":
                     result = await provider.transcribe(
-                        context, b"synthetic-audio", "wav", "en", Budget()
+                        context, audio, "wav", "en", Budget()
                     )
-                    assert result.model == "stt" and result.provider == "synthetic"
+                    assert result.model == "stt" and result.provider == "approved-provider"
                 else:
                     with pytest.raises(ProviderFailure):
                         await provider.transcribe(
-                            context, b"synthetic-audio", "wav", "en", Budget()
+                            context, audio, "wav", "en", Budget()
                         )
                 assert calls == ["/api/v1/audio/transcriptions", "/api/v1/generation"]
 
@@ -441,29 +442,25 @@ def test_transcription_uses_verified_generation_metadata_and_rejects_mismatch():
 
 def test_transcription_metadata_failure_does_not_fabricate_model():
     async def exercise():
-        _, context, _ = fixture()
+        policy, context, audio = audio_fixture()
         for mode in ("unavailable", "wrong_id", "invalid_header"):
             calls = []
 
             def handler(request):
                 calls.append(request.url.path)
                 if request.method == "POST":
-                    generation_id = "bad/id" if mode == "invalid_header" else "gen-synthetic"
+                    generation_id = "bad/id" if mode == "invalid_header" else "gen-42"
                     return httpx.Response(
-                        200, headers={"x-generation-id": generation_id}, json={"text": "Synthetic"}
+                        200, headers={"x-generation-id": generation_id}, json={"text": "Water is leaking."}
                     )
                 if mode == "unavailable":
                     return httpx.Response(503, text="private provider detail")
                 return httpx.Response(200, json={"data": {"id": "gen-other", "model": "stt"}})
 
-            class TestOnlyPolicy:
-                def assert_audio_allowed(self, context, audio):
-                    assert audio == b"synthetic-audio"
-
             async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-                provider = AsyncOpenRouter(client, "test-key", "model", "stt", TestOnlyPolicy())
+                provider = AsyncOpenRouter(client, "test-key", "model", "stt", policy)
                 result = await provider.transcribe(
-                    context, b"synthetic-audio", "wav", "en", Budget()
+                    context, audio, "wav", "en", Budget()
                 )
                 assert result.model is None and result.provider is None
                 assert len(calls) == (1 if mode == "invalid_header" else 2)
@@ -473,7 +470,7 @@ def test_transcription_metadata_failure_does_not_fabricate_model():
 
 def test_transcription_metadata_waits_for_indexing_without_retranscribing():
     async def exercise():
-        _, context, _ = fixture()
+        policy, context, audio = audio_fixture()
         requests = []
 
         def handler(request):
@@ -481,24 +478,20 @@ def test_transcription_metadata_waits_for_indexing_without_retranscribing():
             if request.method == "POST":
                 return httpx.Response(
                     200,
-                    headers={"x-generation-id": "gen-synthetic"},
-                    json={"text": "Synthetic"},
+                    headers={"x-generation-id": "gen-42"},
+                    json={"text": "Water is leaking."},
                 )
             if requests.count("GET") == 1:
                 return httpx.Response(404)
-            return httpx.Response(200, json={"data": {"id": "gen-synthetic", "model": "stt"}})
-
-        class TestOnlyPolicy:
-            def assert_audio_allowed(self, context, audio):
-                assert audio == b"synthetic-audio"
+            return httpx.Response(200, json={"data": {"id": "gen-42", "model": "stt"}})
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            provider = AsyncOpenRouter(client, "test-key", "model", "stt", TestOnlyPolicy())
+            provider = AsyncOpenRouter(client, "test-key", "model", "stt", policy)
             with patch(
                 "grp_app.providers.openrouter.asyncio.sleep", new_callable=AsyncMock
             ) as sleep:
                 result = await provider.transcribe(
-                    context, b"synthetic-audio", "wav", "en", Budget()
+                    context, audio, "wav", "en", Budget()
                 )
             assert result.model == "stt"
             assert requests == ["POST", "GET", "GET"]
@@ -507,53 +500,32 @@ def test_transcription_metadata_waits_for_indexing_without_retranscribing():
     asyncio.run(exercise())
 
 
-def test_audio_authorization_is_bound_to_fixture_digest_and_run(monkeypatch):
-    policy, context, _ = fixture()
-    audio = b"fixed synthetic fixture"
-    monkeypatch.setattr(
-        "scripts.synthetic_fixtures.SYNTHETIC_WATER_AUDIO_SHA256",
-        hashlib.sha256(audio).hexdigest(),
-    )
+def test_audio_authorization_is_bound_to_consent_digest_and_run():
+    policy, context, audio = audio_fixture(b"ordinary audio input")
     policy.assert_audio_allowed(context, audio)
     with pytest.raises(PrivacyDenied):
         policy.assert_audio_allowed(context, audio + b"altered")
     with pytest.raises(PrivacyDenied):
-        policy.assert_audio_allowed(replace(context, run_id=uuid4()), audio)
+        policy.assert_audio_allowed(replace(context, audio_digest=hashlib.sha256(b"other").hexdigest()), audio)
 
 
-@pytest.mark.parametrize(
-    "fixture_id,digest_name",
-    [
-        ("water_guntur_webm_en", "SYNTHETIC_GUNTUR_WEBM_SHA256"),
-        ("water_guntur_pronunciation_en", "SYNTHETIC_GUNTUR_PRONUNCIATION_SHA256"),
-        ("road_te", "SYNTHETIC_TELUGU_ROAD_AUDIO_SHA256"),
-        ("road_te_slow", "SYNTHETIC_TELUGU_ROAD_SLOW_AUDIO_SHA256"),
-        ("road_te_neural", "SYNTHETIC_TELUGU_ROAD_NEURAL_AUDIO_SHA256"),
-        ("road_te_short_alt", "SYNTHETIC_TELUGU_ROAD_ALT_AUDIO_SHA256"),
-        ("road_te_no_location", "SYNTHETIC_TELUGU_ROAD_NO_LOCATION_SHA256"),
-    ],
-)
-def test_audio_fixture_requires_its_own_exact_digest_and_signature(
-    monkeypatch, fixture_id, digest_name
-):
-    policy = SyntheticFixturePolicy(bytes([7]) * 32)
-    run_id = uuid4()
-    marker = policy.issue_marker(run_id, 1, 2, fixture_id)
-    context = SyntheticContext(run_id, 1, 2, fixture_id, marker, SYNTHETIC_TEXT[fixture_id])
-    audio = b"synthetic webm"
-    monkeypatch.setattr(
-        "scripts.synthetic_fixtures." + digest_name,
-        hashlib.sha256(audio).hexdigest(),
-    )
-    policy.assert_audio_allowed(context, audio)
-    transcript = "Synthetic transcript"
+def test_transcript_and_finding_integrity_require_valid_evidence():
+    policy, context, audio = audio_fixture()
+    transcript = "Water is leaking near the road."
     signature = policy._transcript_signature(context, audio, transcript)
-    policy.verify_transcript(
-        replace(context, transcript=transcript, transcript_signature=signature)
+    verified_context = replace(context, transcript=transcript, transcript_signature=signature)
+    policy.verify_transcript(verified_context)
+    finding = CertifiedFinding(
+        "grievance_intake",
+        "The report describes a water leak.",
+        policy._finding_signature(verified_context, "grievance_intake", "The report describes a water leak."),
     )
+    policy.verify_finding(verified_context, finding)
     with pytest.raises(PrivacyDenied):
         policy.assert_audio_allowed(context, audio + b"changed")
     with pytest.raises(PrivacyDenied):
-        policy.verify_transcript(
-            replace(context, transcript=transcript + " changed", transcript_signature=signature)
-        )
+        policy.verify_transcript(replace(verified_context, transcript=transcript + " changed"))
+    with pytest.raises(PrivacyDenied):
+        policy.verify_transcript(replace(verified_context, run_id=uuid4()))
+    with pytest.raises(PrivacyDenied):
+        policy.verify_finding(verified_context, replace(finding, content="Altered report."))
