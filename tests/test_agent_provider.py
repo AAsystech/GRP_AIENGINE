@@ -37,7 +37,7 @@ class Budget:
         pass
 
 
-@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+@pytest.mark.skipif(not os.getenv("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled")
 def test_agent_tool_conversation_revalidates_grievance_and_certifies_findings():
     async def exercise():
         conn = await psycopg.AsyncConnection.connect(
@@ -45,7 +45,7 @@ def test_agent_tool_conversation_revalidates_grievance_and_certifies_findings():
             port=55435,
             dbname="grp_dev",
             user="grp_app",
-            password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+            password=os.environ["GRP_TEST_DB_PASSWORD"],
             row_factory=dict_row,
         )
 

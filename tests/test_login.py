@@ -26,7 +26,7 @@ def test_empty_contact_is_rejected_before_provider_use(contact):
         normalize_contact(contact)
 
 
-@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+@pytest.mark.skipif(not os.getenv("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled")
 def test_uncertain_provider_verification_cannot_be_replayed(caplog):
     async def exercise():
         conn = await psycopg.AsyncConnection.connect(
@@ -34,7 +34,7 @@ def test_uncertain_provider_verification_cannot_be_replayed(caplog):
             port=55435,
             dbname="grp_dev",
             user="grp_app",
-            password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+            password=os.environ["GRP_TEST_DB_PASSWORD"],
             row_factory=dict_row,
         )
 
@@ -180,7 +180,7 @@ def test_msg91_checks_business_status_and_verified_identifier():
     asyncio.run(exercise())
 
 
-@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+@pytest.mark.skipif(not os.getenv("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled")
 def test_serving_login_with_bound_challenge_and_rollback(caplog):
     async def exercise():
         try:
@@ -189,7 +189,7 @@ def test_serving_login_with_bound_challenge_and_rollback(caplog):
                 port=55435,
                 dbname="grp_dev",
                 user="grp_app",
-                password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+                password=os.environ["GRP_TEST_DB_PASSWORD"],
                 row_factory=dict_row,
             )
         except psycopg.Error:
@@ -504,7 +504,7 @@ def test_serving_login_with_bound_challenge_and_rollback(caplog):
         asyncio.run(exercise())
 
 
-@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+@pytest.mark.skipif(not os.getenv("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled")
 def test_concurrent_issue_limit_is_atomic():
     async def exercise():
         contact_digest, ip_digest = os.urandom(32), os.urandom(32)
@@ -517,7 +517,7 @@ def test_concurrent_issue_limit_is_atomic():
                     port=55435,
                     dbname="grp_dev",
                     user="grp_app",
-                    password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+                    password=os.environ["GRP_TEST_DB_PASSWORD"],
                     row_factory=dict_row,
                 )
             except psycopg.Error:
@@ -545,7 +545,7 @@ def test_concurrent_issue_limit_is_atomic():
                         port=55435,
                         dbname="grp_dev",
                         user="grp_app",
-                        password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+                        password=os.environ["GRP_TEST_DB_PASSWORD"],
                         row_factory=dict_row,
                     )
                 except psycopg.Error:
@@ -567,7 +567,7 @@ def test_concurrent_issue_limit_is_atomic():
         asyncio.run(exercise())
 
 
-@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+@pytest.mark.skipif(not os.getenv("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled")
 def test_concurrent_verification_claim_and_expiry():
     async def connect():
         try:
@@ -576,7 +576,7 @@ def test_concurrent_verification_claim_and_expiry():
                 port=55435,
                 dbname="grp_dev",
                 user="grp_app",
-                password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+                password=os.environ["GRP_TEST_DB_PASSWORD"],
                 row_factory=dict_row,
             )
         except psycopg.Error:

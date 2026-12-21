@@ -15,7 +15,7 @@ from grp_app.db.repositories.tickets import register_text
 from grp_app.runtime.authorization import GrievanceRunSelector
 
 
-@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+@pytest.mark.skipif(not os.getenv("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled")
 def test_unconsented_runs_do_not_starve_later_consented_run():
     async def exercise():
         conn = await psycopg.AsyncConnection.connect(
@@ -23,7 +23,7 @@ def test_unconsented_runs_do_not_starve_later_consented_run():
             port=55435,
             dbname="grp_dev",
             user="grp_app",
-            password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+            password=os.environ["GRP_TEST_DB_PASSWORD"],
             row_factory=dict_row,
         )
 
@@ -91,7 +91,7 @@ def test_unconsented_runs_do_not_starve_later_consented_run():
         asyncio.run(exercise())
 
 
-@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+@pytest.mark.skipif(not os.getenv("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled")
 def test_citizen_consent_selects_arbitrary_content_without_fixture_markers():
     from grp_app.db.repositories.tickets import register_submission
     from grp_app.runtime.authorization import GrievanceRunSelector
@@ -102,7 +102,7 @@ def test_citizen_consent_selects_arbitrary_content_without_fixture_markers():
             port=55435,
             dbname="grp_dev",
             user="grp_app",
-            password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+            password=os.environ["GRP_TEST_DB_PASSWORD"],
             row_factory=dict_row,
         )
 

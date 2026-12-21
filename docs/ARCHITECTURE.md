@@ -33,7 +33,7 @@ Initial assignment coverage is limited to the current seeded jurisdictions and d
 | Integrations / cryptography | HTTPX; cryptography library; secure random tokens and HMAC |
 | Queue / execution records | Existing `grp.ai_runs` and `grp.ai_agent_executions` |
 | Files | Private local filesystem, metadata in PostgreSQL |
-| Verification | Pytest; Ruff; local database integration and permitted synthetic live-provider tests |
+| Verification | Pytest; Ruff; isolated unit and local database integration tests |
 | Code discovery | Graphify optional for development, not a runtime dependency or source of truth |
 
 Resolve and lock a compatible dependency set against the checkpoint versions initialized by GRP_DB. Verify dependency advisories, native persistence compatibility and backend behavior. Exact dependency versions belong in the lockfile; do not treat resolver success as runtime verification. Use native framework capabilities, without an additional agent framework, ORM, application-side migration framework, separate queue service, vector database or external observability service for the initial scope.
@@ -180,7 +180,7 @@ The developer supplies actual provider credentials and database password locally
 
 Keep sensible typed defaults for connection pool sizing, timeouts, retries, OTP/session lifetimes and limits, upload validation, worker timing, allowed local origins and logging. Permit deliberate overrides as needed without making them all mandatory environment variables. Use approved HTTPS provider endpoints. Keep secrets backend-only. Do not use runtime mock-provider flags, automatic model switching or duplicated model configuration for every agent. Tests inject fakes through normal dependencies.
 
-The owner authorizes external processing of ordinary citizen grievance text and audio through OpenRouter when the citizen consents in the submission contract. Persist consent with the run and check it before claim and during execution; without consent or a compatible privacy route, retain the grievance pending. Live development tests use synthetic inputs. Send only necessary grievance and scoped reference data, never credentials, OTPs, sessions or unrelated personal records.
+The owner authorizes external processing of ordinary citizen grievance text and audio through OpenRouter when the citizen consents in the submission contract. Persist consent with the run and check it before claim and during execution; without consent or a compatible privacy route, retain the grievance pending. Automated tests use ordinary test inputs and mocked providers unless an integration environment is explicitly configured. Send only necessary grievance and scoped reference data, never credentials, OTPs, sessions or unrelated personal records.
 
 ## 5. Database integration and business transactions
 
@@ -273,7 +273,7 @@ Store original audio and supported attachments privately under repository-root `
 
 Store relative storage keys in `grp.ticket_attachments.file_url` and use the existing metadata columns (`ticket_id`, filename, type, byte size, attachment type, uploader, visibility and timestamps). Do not store audio binaries or base64 in PostgreSQL, graph state, execution records or logs. Do not expose the local directory as public static files. Generate collision-resistant filenames independently of untrusted filenames; reject traversal, symlink escapes and unsupported content. Authorize retrieval against the associated ticket, including internal visibility restrictions. Future cloud storage can implement the same small save/retrieve interface and retain database metadata; no cloud dependency or unused adapter is needed now.
 
-Provisional defaults: recording duration up to 5 minutes, decoded audio up to 10 MB, supporting attachment up to 10 MB; allow WebM, M4A, WAV, MP3 and MP4 audio only when validated and compatible with the transcription endpoint; JPEG, PNG and PDF for supporting attachments. Preserve current client formats, enforce upload and request-body limits including base64 overhead, check actual content/type/duration rather than trusting extension, and verify provider constraints with synthetic audio. Do not fabricate support for formats that fail integration.
+Provisional defaults: recording duration up to 5 minutes, decoded audio up to 10 MB, supporting attachment up to 10 MB; allow WebM, M4A, WAV, MP3 and MP4 audio only when validated and compatible with the transcription endpoint; JPEG, PNG and PDF for supporting attachments. Preserve current client formats, enforce upload and request-body limits including base64 overhead, check actual content/type/duration rather than trusting extension, and verify provider constraints with authorized integration checks. Do not fabricate support for formats that fail integration.
 
 For a voice grievance, validate and write the complete recording safely before committing ticket, attachment metadata, initial activity and AI run together. Use temporary files and atomic publication; handle failed transactions, duplicate submission races and crash-created orphan files without deleting referenced files. Acknowledge registration only after durable file publication and database commit. On recovery, locate the recording via its attachment ID and stored key; preserve it if transcription fails. The local database and storage directory must remain aligned during development backup/restore. Retention, production storage and access policies require separate approval.
 
@@ -286,7 +286,7 @@ All agents share `providers/openrouter.py`; MSG91 remains separate in `providers
 
 The shared provider exposes ordinary chat, structured output, tool-call message handling and transcription capabilities as needed. Use supported native model tool calling and JSON Schema output, validate all returned contracts with Pydantic, and preserve the correspondence between requested tool calls and tool results. Model output is untrusted. The provider does not decide business routing or own specialist workflows. Agents define their own prompts, skills and permitted tools. Do not implement automatic model switching, reasoning-provider fallback or mock responses in a running application.
 
-Retain zero-data-retention and denial of provider data collection for both endpoints, with one reasoning provider and no fallback. OpenRouter-managed transcription provider routing is permitted for consented citizen and synthetic audio; do not claim provider pinning. No automatic model switching is allowed. Verify available model metadata, reject reported mismatches, and fail safely when privacy requirements cannot be met. Send only minimum necessary context.
+Retain zero-data-retention and denial of provider data collection for both endpoints, with one reasoning provider and no fallback. OpenRouter-managed transcription provider routing is permitted for consented citizen audio; do not claim provider pinning. No automatic model switching is allowed. Verify available model metadata, reject reported mismatches, and fail safely when privacy requirements cannot be met. Send only minimum necessary context.
 
 Starting engineering defaults in `config.py` (tune after measurement):
 
@@ -299,7 +299,7 @@ Starting engineering defaults in `config.py` (tune after measurement):
 | Tool calls per specialist invocation | 20 |
 | Supervisor delegations per run | 10 |
 
-Use finite overall run budgets/deadlines in addition to per-invocation limits; count retries and repeated delegations so restarting does not reset the budget indefinitely. Retry transient errors only; handle invalid configuration and privacy restrictions explicitly. Record actual model/provider, prompt and agent version, timestamps, usage and estimated cost if available. Persist concise evidence-based decision explanations, not hidden reasoning, credentials or unbounded tool transcripts. Do not invent token counts or costs. Verify actual account/model access, native tools, structured output, provider privacy routing, English/Telugu transcription quality, assignment accuracy and cost using synthetic fixtures.
+Use finite overall run budgets/deadlines in addition to per-invocation limits; count retries and repeated delegations so restarting does not reset the budget indefinitely. Retry transient errors only; handle invalid configuration and privacy restrictions explicitly. Record actual model/provider, prompt and agent version, timestamps, usage and estimated cost if available. Persist concise evidence-based decision explanations, not hidden reasoning, credentials or unbounded tool transcripts. Do not invent token counts or costs. Verify actual account/model access, native tools, structured output, provider privacy routing, English/Telugu transcription quality, assignment accuracy and cost through automated and authorized integration tests.
 
 ## 10. Specialized agent architecture
 

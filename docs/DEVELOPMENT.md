@@ -87,7 +87,7 @@ Run once per missing key, paste the generated values into the corresponding loca
 
 Reasoning uses OpenAI GPT-6 Luna through OpenRouter with a single provider and no fallback. Whisper Large V3 transcription uses OpenRouter-managed routing, with zero-data-retention, denied data collection and no model switching.
 
-Set `DEV_EMPLOYEE_AUTO_LOGIN=true` only for explicitly authorized local development and approved seeded employee accounts. Citizens and administrators use MSG91. Ordinary grievance content may be sent to OpenRouter only with the citizen?s persisted submission consent and the required privacy controls; use synthetic inputs for development verification.
+Set `DEV_EMPLOYEE_AUTO_LOGIN=true` only for explicitly authorized local development and approved seeded employee accounts. Citizens and administrators use MSG91. Ordinary grievance content may be sent to OpenRouter only with the citizen's persisted submission consent and the required privacy controls.
 
 The local employee test path reads the approved `GRP_DB/seed/seed.sql` in place and checks its pinned
 fingerprint and the current employee record. A missing or changed seed disables direct sign-in.
@@ -131,17 +131,7 @@ Liveness is not evidence of database readiness, healthy background processing or
 
 Implement small complete changes within the authorized scope. Read relevant source, contracts and tests; use sibling repositories as references instead of duplicating their documentation. Maintain typed request/response models and agent contracts. Test behavior through public service boundaries, real repositories and agent interfaces, rather than depending on incidental model output or internal file structure.
 
-Organize tests under `tests/` using the repository's actual test configuration. Use injected fakes for isolated provider and failure tests, never a runtime mock fallback. Use disposable storage directories for file tests and an isolated or expressly authorized local PostgreSQL test target. Test setup must not alter schemas, reseed the main developer database, delete unrelated data or modify real accounts. Use the existing GRP_DB-supported initialization workflow for isolated database fixtures, with human authorization for any additional resources. Tests that require real provider calls must be explicit opt-in, bounded and use permitted synthetic data; do not make paid network calls from the default unit suite.
-
-For an explicitly authorized live OpenRouter connectivity check, run
-`uv run --locked python -m scripts.verify_synthetic_openrouter`. It sends one fixed fictional
-English text request, applies the configured privacy routing and checks returned model identity.
-Pass `--tool-call` for one separate native tool-call check; it does not execute the tool. The
-`--audio <path>` check accepts only a hash-pinned, authorized synthetic WAV or WebM and uses
-OpenRouter-managed transcription provider routing with required privacy preferences. If the response omits the model,
-the verifier checks bounded generation metadata; it reports the model unverified if that metadata
-is unavailable or mismatched, even when the transcript contains the expected terms. These checks do
-not verify database-grounded tool execution or assignment quality.
+Organize tests under `tests/` using the repository's actual test configuration. Use injected fakes for isolated provider and failure tests, never a runtime mock fallback. Use fictional ordinary test inputs and mocked HTTP responses for automated provider tests. Use disposable storage directories for file tests and an isolated or expressly authorized local PostgreSQL test target. Test setup must not alter schemas, reseed the main developer database, delete unrelated data or modify real accounts. Use the existing GRP_DB-supported initialization workflow for isolated database fixtures, with human authorization for any additional resources. The default automated test suite makes no live provider requests.
 
 ### Standard verification commands
 
@@ -151,7 +141,7 @@ uv run --locked ruff format --check .
 uv run --locked pytest
 ```
 
-Run targeted tests during development using actual test paths or `pytest -k <expression>`. Use a formatting command only when needed for authorized files; avoid unrelated repository-wide reformatting. Define actual test markers/configuration as needed for integration and live-provider suites, document their runnable commands here once implemented, and make network/database prerequisites explicit. Do not report skipped tests as passing. If a required fixture, credential or dependency is unavailable, report the specific coverage gap.
+Run targeted tests during development using actual test paths or `pytest -k <expression>`. Use a formatting command only when needed for authorized files; avoid unrelated repository-wide reformatting. Make database prerequisites explicit for integration tests. Do not report skipped tests as passing. If a required test input, credential or dependency is unavailable, report the specific coverage gap.
 
 ### Minimum verification coverage
 
@@ -160,32 +150,21 @@ Run targeted tests during development using actual test paths or `pytest -k <exp
 | Identity | Registration, independent contact verification, OTP binding/expiry/replay/rate limits, opaque sessions, logout, account isolation and local employee bypass restrictions. |
 | Submission | Text and recorded audio use a single durable submission flow; ticket and AI run exist before processing; identical idempotent retry does not duplicate records; conflicting retry is rejected. |
 | Storage | Private audio/evidence, safe filenames, format/size/duration validation, access control, failed-write cleanup and recoverable original recording. |
-| AI understanding | Representative synthetic English and Telugu text/audio; coherent extracted facts and dynamic categories; malformed model output and bounded failure handling. |
+| AI understanding | Representative fictional English and Telugu test text/audio; coherent extracted facts and dynamic categories; malformed model output and bounded failure handling. |
 | Geography | Actual hierarchy searches; spelling, pronunciation and transliteration variations; missing-location assumption recorded; irreducible ambiguity stays unresolved. |
 | Routing | Actual departments and eligible employees; no predefined routing matrix; invalid IDs, unavailable employees and jurisdiction mismatch rejected. |
 | Persistence | Real local database evidence for ticket, assignment, timeline, attachment metadata, AI run, child executions and applicable audit/checkpoints. |
 | Worker | Concurrent claim protection, lease renewal/expiry, stale-worker fencing, exclusive checkpoint execution, restart/resume, idempotent replay and API responsiveness. |
 | API access | Citizen sees only own grievances; employee sees authorized assigned grievances; protected file access and administrative boundaries enforced. |
-| Privacy | Persisted citizen consent and provider privacy restrictions are enforced; development checks use synthetic inputs; no secrets or raw audio in logs/checkpoints. |
+| Privacy | Persisted citizen consent and provider privacy restrictions are enforced; automated tests use fictional inputs; no secrets or raw audio in logs/checkpoints. |
 
 Follow the acceptance criteria in `REQUIREMENTS.md` and verification gates in `ARCHITECTURE.md`. Backend tests, real local database tests, permitted live-provider tests and later UI/device acceptance are distinct categories of evidence. A passing mock test is not proof of model accuracy or actual assignment persistence.
 
-## 8. Local end-to-end smoke test
+## 8. Normal citizen workflow
 
-1. Confirm database readiness and worker health; use approved synthetic accounts and grievance content.
-2. Complete a permitted registration/login flow and retrieve the citizen profile.
+Citizens register and sign in through the normal MSG91-backed identity flow. An authenticated citizen submits a text or voice grievance through the single grievance endpoint, with the required consent for external AI processing. The API returns the persisted ticket reference; the integrated worker processes the run when consent and provider privacy requirements allow. The citizen retrieves the persisted status and any validated assignment through the normal API. Employee access remains separately authenticated and restricted to assigned grievances.
 
-3. Submit a synthetic text grievance with a unique idempotency key. Verify the returned ticket reference and initial durable database records before AI completion.
-4. Submit a synthetic audio grievance through the same endpoint. Verify the private original recording and corresponding attachment metadata.
-5. Retrieve grievance status while the worker processes. Confirm actual model and tool execution, resolved geography (or truthful uncertainty), department and assignment evidence.
-6. Confirm the assignment in PostgreSQL, including actual employee identity, current assignment, timeline and AI execution records. Check that the citizen API returns the persisted information.
-7. Sign in as the assigned approved seeded employee using the permitted local test path; verify their assigned grievance and denial of unrelated access.
-8. Exercise a controlled interruption/restart and identical submission retry in an isolated test scenario. Verify recovery and no duplicate tickets or current assignments.
-9. Exercise unresolved and failure cases; confirm the accepted grievance remains durable and the API does not claim a fabricated assignment.
-
-For an isolated database-backed identity check, `uv run --locked python -m scripts.verify_synthetic_identity` commits a labeled fictional account using a reserved fictional phone number and an `example.invalid` email. The process disables external provider credentials, injects a test provider, verifies separate phone and email sessions, and revokes those sessions. It retains the labeled account and audit records for review. With the explicit `--grievance` option, the process keeps the OpenRouter credential enabled to submit and process one signed fixed fictional text grievance through the real worker. Adding `--audio <path>` instead submits the exact hash-pinned fictional WAV fixture. MSG91 remains disabled and the injected identity provider sends no OTPs. These modes do not verify live MSG91 registration or login.
-
-Use the existing seeded department and employee coverage. Do not invent new departments, employees or jurisdictions to make a smoke test pass. Live provider requests require actual configured access, authorized synthetic input and compatible privacy restrictions. Record the actual test outcome; if the live route is unavailable, distinguish it from successful local/fake-provider tests.
+For automated end-to-end coverage, exercise this workflow with ordinary fictional test inputs, mocked provider responses and an isolated or expressly authorized local PostgreSQL target. Verify persisted ticket, run and assignment state where the test environment permits it. Use the normal citizen authentication and submission paths. Live provider verification is outside the default automated test suite; any separately authorized provider use must follow the current consent and privacy requirements and must not be represented as automated test coverage.
 
 ## 9. API contracts and UI integration
 
@@ -200,7 +179,7 @@ Review the contract diff and verify it matches actual routes. Keep the exported 
 
 ## 10. Local files and operational troubleshooting
 
-`storage/` at repository root contains private uploaded files and is excluded from Git. `grp_app/storage/` contains tracked implementation code. Never mount uploaded files as public static assets or delete the storage directory as ordinary cleanup. Local database metadata and files must remain consistent; handle orphan cleanup through validated operations. If preserving local data, preserve both the database and referenced files. Use private synthetic fixtures; do not commit actual recordings or attachments.
+`storage/` at repository root contains private uploaded files and is excluded from Git. `grp_app/storage/` contains tracked implementation code. Never mount uploaded files as public static assets or delete the storage directory as ordinary cleanup. Local database metadata and files must remain consistent; handle orphan cleanup through validated operations. If preserving local data, preserve both the database and referenced files. Use fictional inputs in automated tests; do not commit actual recordings or attachments.
 
 On Windows, filesystem privacy depends on the effective NTFS permissions inherited by `storage/` and its contents; POSIX mode arguments do not establish those permissions. Before handling private recordings on another machine or after changing workspace permissions, have the local administrator verify that only the intended service account and authorized administrators can read the directory and its files. The backend does not change NTFS access rules automatically.
 

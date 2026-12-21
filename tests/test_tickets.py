@@ -38,7 +38,7 @@ def test_database_target_rejects_unsafe_urls(url):
 
 
 @pytest.mark.skipif(
-    not os.environ.get("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled"
+    not os.environ.get("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled"
 )
 def test_real_registration_is_atomic_and_idempotent():
     async def exercise():
@@ -48,7 +48,7 @@ def test_real_registration_is_atomic_and_idempotent():
                 port=55435,
                 dbname="grp_dev",
                 user="grp_app",
-                password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+                password=os.environ["GRP_TEST_DB_PASSWORD"],
                 row_factory=dict_row,
             )
         except psycopg.Error:

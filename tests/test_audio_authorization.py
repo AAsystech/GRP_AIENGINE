@@ -36,7 +36,7 @@ class Output(BaseModel):
     title: str
 
 
-@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+@pytest.mark.skipif(not os.getenv("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled")
 @pytest.mark.parametrize(
     ("content_type", "extension"),
     [("audio/wav", "wav"), ("audio/webm", "webm")],
@@ -48,7 +48,7 @@ def test_consented_audio_signed_transcript_across_restart(content_type, extensio
             port=55435,
             dbname="grp_dev",
             user="grp_app",
-            password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+            password=os.environ["GRP_TEST_DB_PASSWORD"],
             row_factory=dict_row,
         )
 
@@ -198,7 +198,7 @@ def test_consented_audio_signed_transcript_across_restart(content_type, extensio
         asyncio.run(exercise())
 
 
-@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+@pytest.mark.skipif(not os.getenv("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled")
 def test_consented_audio_transcription_persists_without_fixture_marker():
     from grp_app.providers.openrouter import GrievancePolicy
 
@@ -208,7 +208,7 @@ def test_consented_audio_transcription_persists_without_fixture_marker():
             port=55435,
             dbname="grp_dev",
             user="grp_app",
-            password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+            password=os.environ["GRP_TEST_DB_PASSWORD"],
             row_factory=dict_row,
         )
 

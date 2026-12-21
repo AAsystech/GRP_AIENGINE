@@ -30,7 +30,7 @@ async def insert_executions(conn, run_id, execution_id):
     )
 
 
-@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+@pytest.mark.skipif(not os.getenv("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled")
 def test_assignment_persistence_is_fenced_validated_and_idempotent():
     async def exercise():
         conn = await psycopg.AsyncConnection.connect(
@@ -38,7 +38,7 @@ def test_assignment_persistence_is_fenced_validated_and_idempotent():
             port=55435,
             dbname="grp_dev",
             user="grp_app",
-            password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+            password=os.environ["GRP_TEST_DB_PASSWORD"],
             row_factory=dict_row,
         )
 

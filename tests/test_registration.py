@@ -17,7 +17,7 @@ from grp_app.main import app
 from grp_app.providers.msg91 import Msg91Error, Msg91HttpError, Msg91Uncertain
 
 
-@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+@pytest.mark.skipif(not os.getenv("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled")
 def test_mobile_registration_binds_profile_and_requires_separate_login(caplog):
     async def exercise():
         try:
@@ -26,7 +26,7 @@ def test_mobile_registration_binds_profile_and_requires_separate_login(caplog):
                 port=55435,
                 dbname="grp_dev",
                 user="grp_app",
-                password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+                password=os.environ["GRP_TEST_DB_PASSWORD"],
                 row_factory=dict_row,
             )
         except psycopg.Error:
@@ -279,7 +279,7 @@ def test_mobile_registration_binds_profile_and_requires_separate_login(caplog):
         asyncio.run(exercise())
 
 
-@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+@pytest.mark.skipif(not os.getenv("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled")
 def test_registration_contact_lock_serializes_writers():
     async def connect():
         try:
@@ -288,7 +288,7 @@ def test_registration_contact_lock_serializes_writers():
                 port=55435,
                 dbname="grp_dev",
                 user="grp_app",
-                password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+                password=os.environ["GRP_TEST_DB_PASSWORD"],
                 row_factory=dict_row,
             )
         except psycopg.Error:

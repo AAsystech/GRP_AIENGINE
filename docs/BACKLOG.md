@@ -11,7 +11,7 @@ Implement the approved minimum complete workflow before expanding functionality.
 
 ## Owner-approved Stage 2 amendment
 
-The owner accepts the existing live MSG91 send/verify evidence plus automated identity integration; the combined live registration and separate-login flow was not executed. No further OTP check is required for acceptance. The previously reported local database credential exposure is acknowledged and owner-managed; rotation is not an implementation blocker and has not been claimed. Ordinary citizen grievance text and audio may be processed by OpenRouter with persisted submission consent and required privacy controls. Synthetic inputs remain the development verification practice. Architecture, cleanup and regression verification remain open.
+The owner accepts the existing live MSG91 send/verify evidence plus automated identity integration; the combined live registration and separate-login flow was not executed. No further OTP check is required for acceptance. The previously reported local database credential exposure is acknowledged and owner-managed; rotation is not an implementation blocker and has not been claimed. Ordinary citizen grievance text and audio may be processed by OpenRouter with persisted submission consent and required privacy controls. Automated tests use fictional ordinary inputs. Architecture, cleanup and regression verification remain open.
 
 ## 2. Priorities and status
 
@@ -44,7 +44,7 @@ The P0 items below start as **Pending verification** against the approved archit
 | B-13 | Citizen tracking, employee reads and API contracts | B-04, B-05, B-10 | R-08, R-09, R-11 | Verified |
 | B-14 | End-to-end backend verification and review | B-01–B-13 | R-01–R-12; AC-01–AC-11 | In progress |
 
-Current backend evidence: the serving application uses the async Psycopg pool, consent-bound OpenRouter processing, private storage, scoped tools, the Supervisor and three specialists, native PostgreSQL checkpoints and an integrated worker. Model recommendations are validated before persistence. A valid grievance remains registered when processing cannot complete. Synthetic development verification and remaining limits are recorded below.
+Current backend evidence: the serving application uses the async Psycopg pool, consent-bound OpenRouter processing, private storage, scoped tools, the Supervisor and three specialists, native PostgreSQL checkpoints and an integrated worker. Model recommendations are validated before persistence. A valid grievance remains registered when processing cannot complete. Historical verification evidence and remaining limits are recorded below.
 
 ### B-01 — Backend foundation and configuration
 Implement the approved Python 3.12 / uv modular backend structure, compatible locked dependencies, centralized typed configuration and FastAPI lifespan. Replace obsolete runtime components only after reviewing their behavior and consumers. Preserve local secrets and existing human changes. Keep repository guidance concise and authoritative; retain generated contracts and tests where needed.
@@ -92,7 +92,7 @@ Use one asynchronous shared OpenRouter client, GPT-6 Luna for reasoning and Whis
 
 Acceptance:
 - Provider interface tests exercise structured responses, tool requests, malformed results, transcription, timeout, rate limit and privacy-denied cases.
-- With authorized synthetic inputs and available credentials, verify actual model IDs, supported tool/structured output behavior, compatible privacy-restricted routes and audio formats. Citizen consent must be persisted and checked against the owner-approved privacy boundary before processing.
+- With ordinary test inputs and available credentials, verify actual model IDs, supported tool/structured output behavior, compatible privacy-restricted routes and audio formats. Citizen consent must be persisted and checked against the owner-approved privacy boundary before processing.
 - No secrets, unnecessary personal data or raw audio in logs; process ordinary citizen content only with persisted consent and required provider privacy controls.
 
 ### B-07 — Agent contracts, registries and controlled tools
@@ -107,7 +107,7 @@ Acceptance:
 Implement multilingual grievance understanding and transcription within the Intake Agent. Produce typed original/derived results, meaningful title/summary, dynamic category and relevant location clues without assigning a department or employee.
 
 Acceptance:
-- Synthetic English and Telugu text and permitted audio produce useful supported results; original submission/transcript remains distinct from AI-derived summary.
+- English and Telugu test text and permitted audio produce useful supported results; original submission/transcript remains distinct from AI-derived summary.
 - No hardcoded category master, keyword classification, invented facts or mandatory clarification. Invalid and uncertain outputs are handled truthfully.
 - Validated intake results persist safely; transcription failure retains the original recording and ticket.
 
@@ -115,7 +115,7 @@ Acceptance:
 Implement autonomous bounded geographical investigation using the actual hierarchy, search tools, alternate spellings, transliteration and registered geography context. Record provenance and material uncertainty.
 
 Acceptance:
-- Representative synthetic inputs exercise misspelling, pronunciation/transcription variants, transliteration, duplicate names, parent-child relationships and missing incident location.
+- Representative test inputs exercise misspelling, pronunciation/transcription variants, transliteration, duplicate names, parent-child relationships and missing incident location.
 - Supported matches return real geographic IDs; missing location may use an explicitly recorded registered-address assumption. Conflicting or irreducibly ambiguous locations remain unresolved rather than being silently replaced.
 - No hardcoded location list or single exact-string lookup requirement; bounded tool use and deterministic ID validation are tested.
 
@@ -152,7 +152,7 @@ Acceptance:
 - OpenAPI matches the running implementation. Record UI integration changes for direct employee login, status polling, recording/submission and retired/deferred endpoints; no GRP_UI changes in this backend scope.
 
 ### B-14 — End-to-end backend verification and review
-Execute the applicable verification commands and smoke tests in `DEVELOPMENT.md` and acceptance gates in `REQUIREMENTS.md` and `ARCHITECTURE.md`. Test a successful supported text grievance and audio grievance and representative unsuccessful outcomes, using authorized synthetic inputs and actual local database records. Verify assignment from citizen and employee API perspectives.
+Execute the applicable automated tests in `DEVELOPMENT.md` and acceptance gates in `REQUIREMENTS.md` and `ARCHITECTURE.md`. Test a successful supported text grievance and audio grievance and representative unsuccessful outcomes using ordinary test inputs and actual local database records in the authorized test environment. Verify assignment from citizen and employee API perspectives.
 
 Acceptance:
 - Ruff checks, applicable unit tests, real database integration and security/recovery tests pass. Actual model/provider tests are identified separately with their evidence and limitations.
@@ -166,7 +166,7 @@ Current acceptance evidence (synthetic backend fixtures only):
 |---|---|---|
 | AC-01 | Passed for tested synthetic backend cases | API-created fictional citizens registered without automatic login, signed in separately and submitted tickets 652 and 653 without routing fields. OTP verification in that combined flow used an injected provider; a separate direct live MSG91 send/verify passed. |
 | AC-02 | Passed for tested synthetic backend cases | Committed text ticket 652 and voice ticket 653 each obtained a reference and pending run through the same submission endpoint before processing. |
-| AC-03 | Passed for tested synthetic backend cases | New WebM ticket 1169 persisted its private original, verified Whisper Large V3 transcript and signed findings, and completed an assignment. Telugu WAV ticket 1179 persisted a verified transcript and Telugu issue-related intake; its missing location remained unresolved without assignment. OpenRouter-managed transcription routing is approved only for synthetic local development and is not provider-pinned. Human speech and broad language accuracy remain unverified. |
+| AC-03 | Passed for tested synthetic backend cases | New WebM ticket 1169 persisted its private original, verified Whisper Large V3 transcript and signed findings, and completed an assignment. Telugu WAV ticket 1179 persisted a verified transcript and Telugu issue-related intake; its missing location remained unresolved without assignment. OpenRouter-managed transcription routing for consented citizen audio is not provider-pinned. Human speech and broad language accuracy remain unverified. |
 | AC-04 | Passed for tested synthetic backend cases | Live synthetic fixtures covered a misspelling, Telugu-script transliteration, a generated pronunciation variant, missing location and an ambiguous duplicate. Database-backed tests cover hierarchy and scoped reference lookups. These samples are not a broad accuracy benchmark. |
 | AC-05 | Passed for tested synthetic backend cases | Earlier water ticket 229 and road ticket 600 selected different actual departments and eligible employees. A later read-only comparison of pinned-provider GPT-6 Luna road ticket 1130 and water ticket 1157 likewise verified distinct Roads & Drainage and Rural Water Supply departments, signed findings, observed IDs and committed employees. Transactional tests reject ineligible or stale recommendations. |
 | AC-06 | Passed for tested synthetic backend cases | The citizen API returned assigned tickets 652 and 653; the assigned seeded employees retrieved their cases and dashboards. Serving tests reject unrelated access. |
@@ -211,12 +211,12 @@ The following is a proposed ordering for owner review, not a commitment or a det
 
 The full PostgreSQL-enabled regression suite passed 188 tests after the architectural refactor. The locked environment synchronized offline, Ruff lint and format checks passed, and regenerated OpenAPI matched the application. The documented single-command loopback startup returned 200 for liveness, database readiness and integrated-worker health and shut down gracefully.
 
-Fictional road ticket 1444 completed with a Roads & Drainage assignment and assigned-employee API verification. Fictional WebM ticket 1487 and newly transcoded, non-allowlisted audio tickets 1521 and 1647 each completed with one assignment; the private original, actual Whisper Large V3 model, transcript signature, specialist evidence, citizen activity, routing audit, checkpoint namespaces and employee API were verified. Fictional unlisted text tickets 1278, 1315 and 1520 completed with DEPARTMENT_UNRESOLVED: available seeded department descriptions did not establish responsibility for street lighting, despite scoped reference lookups. No assignment was forced.
+Fictional road ticket 1444 completed with a Roads & Drainage assignment and assigned-employee API verification. Fictional WebM ticket 1487 and newly transcoded audio tickets 1521 and 1647 each completed with one assignment; the private original, actual Whisper Large V3 model, transcript signature, specialist evidence, citizen activity, routing audit, checkpoint namespaces and employee API were verified. Fictional unlisted text tickets 1278, 1315 and 1520 completed with DEPARTMENT_UNRESOLVED: available seeded department descriptions did not establish responsibility for street lighting, despite scoped reference lookups. No assignment was forced.
 
 Fictional tickets 1553 and 1679 were interrupted during specialist graphs after checkpoint context binding was added, reclaimed after natural lease expiry and resumed from persisted child checkpoints with one assignment each. Automated tests separately interrupt each specialist graph and verify both recovery without repeating the completed model step and denial if the grievance context changes. Existing PostgreSQL tests cover claim concurrency, fencing and duplicate prevention.
 
 The owner accepts the direct live MSG91 send/verify and injected-provider registration, separate login, session and authorization integration evidence; the combined live API flow was not executed. Broad human Telugu speech accuracy, other environments' file ACLs and the separate UI/device integration remain unverified. The local database credential exposure is acknowledged and owner-managed; rotation is not claimed. Best-effort removal of recognizable contacts and labeled secrets from model context cannot identify every sensitive detail in arbitrary text or speech.
 
-Fictional fixture-only compatibility code is confined to verification utilities. A read-only count found 35 completed and six failed historical fixture-marked runs without the current consent field; none were pending or running. Those older records remain readable but are not eligible for automatic processing under the current consent boundary. Retrying an old fixture-only audio run requires a separately reviewed non-destructive migration or a fresh consented submission because its historical transcript signature uses the prior fixture scheme. No database schema or records were changed for compatibility.
+Historical test runs used a prior fixture authorization scheme. A read-only count found 35 completed and six failed historical fixture-marked runs without the current consent field; none were pending or running. Those older records remain readable but are not eligible for automatic processing under the current consent boundary. Retrying an old fixture-only audio run requires a separately reviewed non-destructive migration or a fresh consented submission because its historical transcript signature uses the prior scheme. No database schema or records were changed for compatibility.
 
 The obsolete `$p` artifact was removed after private inspection found only a BOM-prefixed single-letter shell-variable expression and no consumers. The architecture filename is correct on disk; Git retains the old index casing until the owner stages the case-only rename. The existing private environment does not currently select the approved GPT-6 Luna reasoning model; verification used a process-local override, and the owner must update that configuration privately.

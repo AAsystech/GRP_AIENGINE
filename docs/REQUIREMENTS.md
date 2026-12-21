@@ -51,7 +51,7 @@ Accept a valid submission and persist a grievance with a unique reference before
 
 An unavailable provider, failed transcription or incomplete AI result must not cause an accepted grievance to disappear. Processing and assignment status must be truthful and recoverable.
 
-For consented citizen and synthetic audio, OpenRouter may choose its inference provider while requests require zero-data-retention and deny data collection. Do not switch models or claim transcription provider pinning. Verify available model provenance and reject reported mismatches; reasoning-provider fallback remains prohibited.
+For consented citizen audio, OpenRouter may choose its inference provider while requests require zero-data-retention and deny data collection. Do not switch models or claim transcription provider pinning. Verify available model provenance and reject reported mismatches; reasoning-provider fallback remains prohibited.
 
 ### R-05 — AI understanding
 

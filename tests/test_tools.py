@@ -14,7 +14,7 @@ from grp_app.db.repositories.tickets import register_text
 from grp_app.tools.registry import ControlledTools, ToolContext, ToolDenied
 
 
-@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+@pytest.mark.skipif(not os.getenv("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled")
 def test_scoped_tools_use_actual_reference_records_and_enforce_permissions():
     async def exercise():
         try:
@@ -23,7 +23,7 @@ def test_scoped_tools_use_actual_reference_records_and_enforce_permissions():
                 port=55435,
                 dbname="grp_dev",
                 user="grp_app",
-                password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+                password=os.environ["GRP_TEST_DB_PASSWORD"],
                 row_factory=dict_row,
             )
         except psycopg.Error:

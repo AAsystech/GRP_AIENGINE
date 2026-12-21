@@ -25,7 +25,7 @@ def test_pinned_seed_is_read_in_place_and_tampering_fails(tmp_path, monkeypatch)
     assert dev_employee.approved_seed_directory() == {}
 
 
-@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+@pytest.mark.skipif(not os.getenv("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled")
 def test_local_development_session_is_scoped_and_revoked_by_mode(monkeypatch):
     async def exercise():
         try:
@@ -34,7 +34,7 @@ def test_local_development_session_is_scoped_and_revoked_by_mode(monkeypatch):
                 port=55435,
                 dbname="grp_dev",
                 user="grp_app",
-                password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+                password=os.environ["GRP_TEST_DB_PASSWORD"],
                 row_factory=dict_row,
             )
         except psycopg.Error:
@@ -200,7 +200,7 @@ def test_local_development_session_is_scoped_and_revoked_by_mode(monkeypatch):
         asyncio.run(exercise())
 
 
-@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+@pytest.mark.skipif(not os.getenv("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled")
 def test_approved_seeded_employee_can_use_local_test_sign_in(monkeypatch):
     async def exercise():
         try:
@@ -209,7 +209,7 @@ def test_approved_seeded_employee_can_use_local_test_sign_in(monkeypatch):
                 port=55435,
                 dbname="grp_dev",
                 user="grp_app",
-                password=os.environ["GRP_STAGE2_TEST_PASSWORD"],
+                password=os.environ["GRP_TEST_DB_PASSWORD"],
                 row_factory=dict_row,
             )
         except psycopg.Error:

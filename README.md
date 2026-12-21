@@ -32,7 +32,7 @@ Citizen / Employee / Administrator (GRP_UI)
 
 OpenRouter provides GPT-6 Luna for reasoning and Whisper Large V3 for transcription. MSG91 provides passwordless OTP authentication. Recordings and attachments are stored privately in the Git-ignored root `storage/` directory; PostgreSQL holds attachment metadata and storage references.
 
-The owner authorizes OpenRouter processing of citizen grievance text and audio with applicable citizen consent and the required privacy controls. The transcription endpoint does not expose per-request provider pinning or fallback controls; development verification uses synthetic inputs.
+OpenRouter processes citizen grievance text and audio only with applicable citizen consent and the required privacy controls. The transcription endpoint does not expose per-request provider pinning or fallback controls.
 
 The initial milestone targets durable text/audio grievance registration, AI-derived understanding and assignment, citizen tracking and employee access. Routing uses authoritative database records rather than hardcoded issue-to-department mappings. If a valid assignment cannot be established, the grievance remains registered with a truthful unresolved outcome. Current service coverage depends on the seeded departments and employee jurisdictions in Andhra Pradesh.
 
@@ -71,7 +71,7 @@ OPENROUTER_REASONING_MODEL=openai/gpt-6-luna
 OPENROUTER_STT_MODEL=openai/whisper-large-v3
 ```
 
-`DEV_EMPLOYEE_AUTO_LOGIN` defaults to `false`. Enable it only for approved seeded employee accounts in the isolated local environment. Citizens and administrators always use normal authentication. External AI development calls are restricted to authorized synthetic content.
+`DEV_EMPLOYEE_AUTO_LOGIN` defaults to `false`. Enable it only for approved seeded employee accounts in the isolated local environment. Citizens and administrators always use normal authentication. Grievance processing requires the citizen's persisted submission consent and the required provider privacy controls.
 
 ### 3. Run the backend
 
@@ -100,7 +100,7 @@ uv run --locked ruff format --check .
 uv run --locked pytest
 ```
 
-See [DEVELOPMENT.md](docs/DEVELOPMENT.md) for isolated PostgreSQL integration testing, opt-in live-provider tests, end-to-end verification and troubleshooting. Verify actual persisted ticket and assignment records, not just successful API responses. Do not treat mocked, skipped or unexecuted tests as live verification.
+See [DEVELOPMENT.md](docs/DEVELOPMENT.md) for ordinary automated testing and the local citizen workflow. Verify actual persisted ticket and assignment records when integration testing is authorized. Do not treat mocked, skipped or unexecuted tests as live verification.
 
 ## Documentation
 

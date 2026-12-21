@@ -33,7 +33,7 @@ class StoppedBeforeBusinessWrite(Exception):
     pass
 
 
-@pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
+@pytest.mark.skipif(not os.getenv("GRP_TEST_DB_PASSWORD"), reason="local DB test not enabled")
 @pytest.mark.parametrize(
     "bad_first_route,missing_first_route,declined_assumption",
     [(False, False, False), (True, False, False), (False, True, False), (False, False, True)],
@@ -44,7 +44,7 @@ def test_supervisor_graph_delegates_and_reaches_persistence_boundary(
     async def exercise():
         pool = AsyncConnectionPool(
             conninfo="host=127.0.0.1 port=55435 dbname=grp_dev user=grp_app",
-            kwargs={"password": os.environ["GRP_STAGE2_TEST_PASSWORD"], "row_factory": dict_row},
+            kwargs={"password": os.environ["GRP_TEST_DB_PASSWORD"], "row_factory": dict_row},
             min_size=1,
             max_size=5,
             open=False,
