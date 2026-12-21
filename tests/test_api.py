@@ -28,7 +28,7 @@ def test_liveness():
 def test_grievance_attachment_validation_and_repr_are_safe():
     encoded = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j9z0AAAAASUVORK5CYII="
     payload = GrievanceAttachmentUpload(
-        file_name="synthetic.png", content_type="image/png", content_base64=encoded
+        file_name="attachment.png", content_type="image/png", content_base64=encoded
     )
     content, digest = _decode_attachment(payload)
     assert content.startswith(b"\x89PNG\r\n\x1a\n")
@@ -36,7 +36,7 @@ def test_grievance_attachment_validation_and_repr_are_safe():
     assert encoded not in repr(payload)
 
     mismatched = GrievanceAttachmentUpload(
-        file_name="synthetic.png", content_type="image/png", content_base64="JVBERi0xLjQ="
+        file_name="attachment.png", content_type="image/png", content_base64="JVBERi0xLjQ="
     )
     with pytest.raises(HTTPException) as error:
         _decode_attachment(mismatched)
@@ -92,20 +92,20 @@ def test_identity_validation_does_not_echo_sensitive_input(monkeypatch):
             "/api/v1/identity/login/verify",
             json={
                 "challenge_id": "invalid",
-                "contact": "synthetic@example.invalid",
+                "contact": "citizen@example.invalid",
                 "otp": "sensitive-code",
             },
         )
     assert response.status_code == 422
     assert response.json() == {"detail": "Invalid request"}
     assert "sensitive-code" not in response.text
-    assert "synthetic@example.invalid" not in response.text
+    assert "citizen@example.invalid" not in response.text
     assert response.headers["cache-control"] == "no-store"
 
 
 def test_registration_validation_returns_only_safe_field_names():
     payload = {
-        "first_name": "Synthetic",
+        "first_name": "Test",
         "last_name": "Citizen",
         "mobile": "private-invalid-number",
         "email": None,
@@ -137,7 +137,7 @@ def test_invalid_verification_is_audited_without_retaining_input(monkeypatch):
             "/api/v1/identity/login/verify",
             json={
                 "challenge_id": "invalid",
-                "contact": "synthetic@example.invalid",
+                "contact": "citizen@example.invalid",
                 "otp": "sensitive-code",
             },
         )
@@ -191,7 +191,7 @@ def test_identity_provider_failure_returns_safe_correlation_header(monkeypatch):
 def test_geographic_options_are_database_backed_and_parameterized(monkeypatch):
     lookup = AsyncMock(
         return_value=[
-            {"id": 2, "country_id": 1, "parent_id": 10, "kind": "STATE", "label": "Synthetic"}
+            {"id": 2, "country_id": 1, "parent_id": 10, "kind": "STATE", "label": "Example State"}
         ]
     )
     monkeypatch.setattr("grp_app.api.geography.child_areas", lookup)
@@ -222,8 +222,8 @@ def test_grievance_validation_never_echoes_private_submission_text():
             "/api/v1/grievances",
             json={
                 "idempotency_key": "not-a-uuid",
-                "title": "Private synthetic title",
-                "description": "Private synthetic complaint body",
+                "title": "Private test title",
+                "description": "Private test complaint body",
                 "language": "en",
                 "incident_area_id": 3,
                 "source_channel": "WEB",
@@ -231,7 +231,7 @@ def test_grievance_validation_never_echoes_private_submission_text():
         )
     assert response.status_code == 422
     assert response.json() == {"detail": "Invalid request"}
-    assert "Private synthetic" not in response.text
+    assert "Private test" not in response.text
 
 
 def test_liveness_remains_independent_of_database_readiness(monkeypatch):
@@ -260,7 +260,7 @@ def test_database_readiness_detects_a_real_connection_outage():
 
     async def exercise():
         pool = AsyncConnectionPool(
-            "host=127.0.0.1 port=1 dbname=grp_dev user=unavailable password=synthetic",
+            "host=127.0.0.1 port=1 dbname=grp_dev user=unavailable password=unavailable",
             min_size=0,
             max_size=1,
             timeout=0.5,
@@ -363,12 +363,12 @@ def test_retired_preview_and_submission_validation():
             json={
                 "idempotency_key": str(uuid.uuid4()),
                 "input_mode": "TEXT",
-                "description": "Synthetic private text",
+                "description": "Private test text",
                 "language": "invalid",
                 "source_channel": "WEB",
             },
         )
-        assert bad.status_code == 422 and "Synthetic private text" not in bad.text
+        assert bad.status_code == 422 and "Private test text" not in bad.text
 
 
 def test_readiness_reports_database_after_schema_check(monkeypatch):
@@ -390,12 +390,11 @@ def test_worker_health_does_not_claim_unstarted_worker_is_ready():
 def test_malformed_provider_output_is_sanitized():
     import httpx
     from pydantic import BaseModel
-    from grp_app.providers.openrouter import AsyncOpenRouter, ProviderFailure
-    from scripts.synthetic_fixtures import (
-        SYNTHETIC_TEXT,
-        SYNTHETIC_SYSTEM,
-        SyntheticContext,
-        SyntheticFixturePolicy,
+    from grp_app.providers.openrouter import (
+        AsyncOpenRouter,
+        GrievanceContext,
+        GrievancePolicy,
+        ProviderFailure,
     )
 
     class Output(BaseModel):
@@ -406,15 +405,10 @@ def test_malformed_provider_output_is_sanitized():
             pass
 
     async def exercise():
-        policy = SyntheticFixturePolicy(b"x" * 32)
+        policy = GrievancePolicy(b"x" * 32)
         run_id = uuid.uuid4()
-        context = SyntheticContext(
-            run_id,
-            1,
-            1,
-            "water_en",
-            policy.issue_marker(run_id, 1, 1, "water_en"),
-            SYNTHETIC_TEXT["water_en"],
+        context = GrievanceContext(
+            run_id, 1, 1, "A water leak is spreading across the road near my home."
         )
         async with httpx.AsyncClient(
             transport=httpx.MockTransport(
@@ -428,7 +422,7 @@ def test_malformed_provider_output_is_sanitized():
                 await provider.reason(
                     context,
                     [
-                        {"role": "system", "content": SYNTHETIC_SYSTEM},
+                        {"role": "system", "content": "Summarize the reported issue."},
                         {"role": "user", "content": context.source_text},
                     ],
                     Budget(),

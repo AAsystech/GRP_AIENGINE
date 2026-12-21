@@ -24,7 +24,6 @@ from grp_app.providers.openrouter import (
     GrievanceContext,
     GrievancePolicy,
 )
-from scripts.synthetic_fixtures import SYNTHETIC_TEXT
 from grp_app.tools.registry import ControlledTools, ToolContext
 
 
@@ -39,7 +38,7 @@ class Budget:
 
 
 @pytest.mark.skipif(not os.getenv("GRP_STAGE2_TEST_PASSWORD"), reason="local DB test not enabled")
-def test_agent_tool_conversation_revalidates_fixture_and_certifies_findings():
+def test_agent_tool_conversation_revalidates_grievance_and_certifies_findings():
     async def exercise():
         conn = await psycopg.AsyncConnection.connect(
             host="127.0.0.1",
@@ -82,13 +81,13 @@ def test_agent_tool_conversation_revalidates_fixture_and_certifies_findings():
                     },
                 )
             return httpx.Response(
-                200, json={"choices": [{"message": {"content": '{"title":"Synthetic"}'}}]}
+                200, json={"choices": [{"message": {"content": '{"title":"Water leak"}'}}]}
             )
 
         try:
             cur = await conn.execute(
                 """INSERT INTO grp.users (user_type_id,first_name,is_active)
-                   SELECT user_type_id,'Synthetic model',true FROM grp.user_type
+                   SELECT user_type_id,'Test citizen',true FROM grp.user_type
                    WHERE type_code='CITIZEN' RETURNING user_id"""
             )
             citizen = (await cur.fetchone())["user_id"]
@@ -96,8 +95,8 @@ def test_agent_tool_conversation_revalidates_fixture_and_certifies_findings():
                 conn,
                 user_id=citizen,
                 idempotency_key=uuid4(),
-                request_digest=hashlib.sha256(b"provider fixture").digest(),
-                description=SYNTHETIC_TEXT["water_en"],
+                request_digest=hashlib.sha256(b"provider test report").digest(),
+                description="A water leak is spreading across the road near my home.",
                 language="en",
                 source_channel="WEB",
             )
@@ -117,7 +116,10 @@ def test_agent_tool_conversation_revalidates_fixture_and_certifies_findings():
             )
             scope = ToolContext(run_id, ticket.ticket_id, "test", token)
             context = GrievanceContext(
-                run_id, ticket.ticket_id, citizen, SYNTHETIC_TEXT["water_en"]
+                run_id,
+                ticket.ticket_id,
+                citizen,
+                "A water leak is spreading across the road near my home.",
             )
             tools = ControlledTools(Pool()).for_agent("routing_assignment", scope)
             async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
@@ -125,7 +127,7 @@ def test_agent_tool_conversation_revalidates_fixture_and_certifies_findings():
                 finding, result = await AgentInvestigator(provider).investigate(
                     context, "routing_assignment", tools, [], Budget(), Output
                 )
-                assert result.output.title == "Synthetic" and len(requests) == 2
+                assert result.output.title == "Water leak" and len(requests) == 2
                 assert requests[1]["messages"][-1]["tool_call_id"] == "call_1"
                 policy.verify_finding(context, finding)
                 assert finding.evidence["departments"]

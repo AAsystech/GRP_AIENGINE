@@ -19,8 +19,11 @@ from grp_app.agents.registry import (
     SupervisorDecision,
 )
 from grp_app.db.repositories.tickets import register_text
-from grp_app.providers.openrouter import CertifiedFinding, ProviderResult, GrievancePolicy
-from scripts.synthetic_fixtures import SYNTHETIC_TEXT
+from grp_app.providers.openrouter import (
+    CertifiedFinding,
+    GrievancePolicy,
+    ProviderResult,
+)
 from grp_app.tools.registry import ToolContext
 from grp_app.runtime.checkpoints import CheckpointFactory
 from grp_app.agents.supervisor.graph import SupervisorExecutor
@@ -35,7 +38,7 @@ class StoppedBeforeBusinessWrite(Exception):
     "bad_first_route,missing_first_route,declined_assumption",
     [(False, False, False), (True, False, False), (False, True, False), (False, False, True)],
 )
-def test_supervisor_graph_delegates_dynamically_and_reaches_persistence_boundary(
+def test_supervisor_graph_delegates_and_reaches_persistence_boundary(
     bad_first_route, missing_first_route, declined_assumption
 ):
     async def exercise():
@@ -65,7 +68,7 @@ def test_supervisor_graph_delegates_dynamically_and_reaches_persistence_boundary
                     assert employee is not None
                     cur = await conn.execute(
                         """INSERT INTO grp.users (user_type_id,first_name,is_active)
-                           SELECT user_type_id,'Synthetic graph',true FROM grp.user_type
+                           SELECT user_type_id,'Test citizen',true FROM grp.user_type
                            WHERE type_code='CITIZEN' RETURNING user_id"""
                     )
                     user_id = (await cur.fetchone())["user_id"]
@@ -73,8 +76,8 @@ def test_supervisor_graph_delegates_dynamically_and_reaches_persistence_boundary
                         conn,
                         user_id=user_id,
                         idempotency_key=uuid4(),
-                        request_digest=hashlib.sha256(b"synthetic graph").digest(),
-                        description=SYNTHETIC_TEXT["water_en"],
+                        request_digest=hashlib.sha256(b"supervisor graph test").digest(),
+                        description="A water leak is spreading across the road near my home.",
                         language="en",
                         source_channel="WEB",
                     )
@@ -134,20 +137,20 @@ def test_supervisor_graph_delegates_dynamically_and_reaches_persistence_boundary
                             )
                         actions.append(action)
                         output = SupervisorDecision(
-                            next_action=action, reason="Synthetic test delegation"
+                            next_action=action, reason="Test delegation"
                         )
                     elif agent == "geography":
                         output = GeographyResult(
                             location_id=employee["org_unit_id"],
                             source="registered_assumption",
-                            evidence="Synthetic test evidence",
+                            evidence="The report identifies a water leak.",
                             uncertainty=[],
                         )
                     elif agent == "grievance_intake":
                         output = IntakeResult(
-                            title="Synthetic title",
-                            summary="Synthetic summary",
-                            category="Synthetic",
+                            title="Water leak",
+                            summary="Water is leaking across the road.",
+                            category="Water supply",
                             subcategory=None,
                             language="en",
                             location_clues=[],
@@ -162,7 +165,7 @@ def test_supervisor_graph_delegates_dynamically_and_reaches_persistence_boundary
                             unresolved_reason="LOCATION_UNRESOLVED"
                             if declined_assumption
                             else None,
-                            rationale="Synthetic directory test",
+                            rationale="The department handles water supply reports.",
                         )
                     content = output.model_dump_json()
                     evidence = {}
@@ -195,7 +198,7 @@ def test_supervisor_graph_delegates_dynamically_and_reaches_persistence_boundary
                     else:
                         assert outcome.employee_id == employee["user_id"]
                     assert (
-                        intake.title == "Synthetic title"
+                        intake.title == "Water leak"
                         and geography.location_id == employee["org_unit_id"]
                     )
                     raise StoppedBeforeBusinessWrite
