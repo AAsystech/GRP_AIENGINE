@@ -151,7 +151,6 @@ class GrievanceSubmitRequest(BaseModel):
     input_mode: Literal["TEXT", "VOICE"] = "TEXT"
     ai_draft_id: uuid.UUID | None = None
     confirmed_summary: str | None = Field(default=None, max_length=2000)
-    external_ai_consent: bool = Field(default=False, strict=True)
     source_channel: Literal["WEB", "MOBILE"]
     attachment: GrievanceAttachmentUpload | None = None
 

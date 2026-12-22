@@ -1,7 +1,7 @@
-"""Lease-fenced source lookup for consented grievance intake."""
+"""Lease-fenced source lookup for grievance intake."""
 
 
-async def consented_input(pool, scope):
+async def grievance_input(pool, scope):
     async with pool.connection() as conn:
         cur = await conn.execute(
             """SELECT t.created_by_user_id,t.raw_text,t.input_mode,t.input_language,
@@ -16,8 +16,7 @@ async def consented_input(pool, scope):
                    FROM grp.ai_runs r JOIN grp.tickets t ON t.ticket_id=r.ticket_id
                    WHERE r.run_id=%s AND r.ticket_id=%s AND r.status='RUNNING'
                      AND r.lease_owner=%s AND r.lease_token=%s AND r.lease_until>clock_timestamp()
-                     AND r.initiated_by_user_id=t.created_by_user_id AND t.input_mode IN ('TEXT','VOICE')
-                     AND r.input_data->'external_ai_consent'='true'::jsonb""",
+                     AND r.initiated_by_user_id=t.created_by_user_id AND t.input_mode IN ('TEXT','VOICE')""",
             (scope.run_id, scope.ticket_id, scope.lease_owner, scope.lease_token),
         )
         row = await cur.fetchone()

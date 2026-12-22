@@ -58,7 +58,6 @@ def test_single_submit_contract_accepts_text_or_original_voice_recording():
         input_mode="VOICE",
         audio_base64=encoded,
         audio_format="webm",
-        external_ai_consent=True,
     )
     content, media_type = _decode_voice_input(voice) or (b"", "")
     assert content == b"fictional-audio"
@@ -76,6 +75,13 @@ def test_single_submit_contract_accepts_text_or_original_voice_recording():
     with pytest.raises(ValidationError):
         GrievanceSubmitRequest(
             **common, input_mode="TEXT", audio_base64=encoded, audio_format="webm"
+        )
+    with pytest.raises(ValidationError):
+        GrievanceSubmitRequest(
+            **common,
+            input_mode="TEXT",
+            description="A blocked drainage grate.",
+            external_ai_consent=True,
         )
     malformed = GrievanceSubmitRequest(
         **common, input_mode="VOICE", audio_base64="!!!!!!!!", audio_format="webm"

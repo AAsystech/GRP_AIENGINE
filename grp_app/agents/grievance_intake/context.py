@@ -5,7 +5,7 @@ import hashlib
 from dataclasses import replace
 
 from grp_app.db.repositories.transcription import store_transcript
-from grp_app.db.repositories.intake import consented_input
+from grp_app.db.repositories.intake import grievance_input
 from grp_app.providers.openrouter import (
     GrievanceContext,
     PrivacyDenied,
@@ -18,9 +18,9 @@ class IntakeContextLoader:
         self.pool, self.policy, self.registry, self.storage = pool, policy, registry, storage
 
     async def _context(self, scope, budget, saver):
-        row = await consented_input(self.pool, scope)
+        row = await grievance_input(self.pool, scope)
         if not row:
-            raise PrivacyDenied("External content is not authorized")
+            raise PrivacyDenied("Grievance source is unavailable")
         if row["input_mode"] == "TEXT":
             context = GrievanceContext(
                 scope.run_id, scope.ticket_id, row["created_by_user_id"], row["raw_text"]

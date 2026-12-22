@@ -180,7 +180,7 @@ The developer supplies actual provider credentials and database password locally
 
 Keep sensible typed defaults for connection pool sizing, timeouts, retries, OTP/session lifetimes and limits, upload validation, worker timing, allowed local origins and logging. Permit deliberate overrides as needed without making them all mandatory environment variables. Use approved HTTPS provider endpoints. Keep secrets backend-only. Do not use runtime mock-provider flags, automatic model switching or duplicated model configuration for every agent. Tests inject fakes through normal dependencies.
 
-The owner authorizes external processing of ordinary citizen grievance text and audio through OpenRouter when the citizen consents in the submission contract. Persist consent with the run and check it before claim and during execution; without consent or a compatible privacy route, retain the grievance pending. Automated tests use ordinary test inputs and mocked providers unless an integration environment is explicitly configured. Send only necessary grievance and scoped reference data, never credentials, OTPs, sessions or unrelated personal records.
+AI processing is an integral application capability. Authenticated citizen grievance text and audio may be processed through OpenRouter without per-grievance consent. Maintain authentication, ownership checks and lease fencing before and during processing. If a compatible privacy route is unavailable, retain the grievance pending. Automated tests use ordinary test inputs and mocked providers. Send only necessary grievance and scoped reference data, never credentials, OTPs, sessions or unrelated personal records.
 
 ## 5. Database integration and business transactions
 
@@ -250,7 +250,7 @@ Use `/api/v1` REST endpoints, typed Pydantic contracts, consistent HTTP/error se
 
 Retain health routes `/health/live`, `/health/ready`, `/health/workers` for liveness, dependency/schema readiness and actual worker health; do not expose credentials or sensitive diagnostics. Admin functions remain limited to approved scope; initialization is owned by GRP_DB. Generate `/docs` and `/openapi.json` locally and export `contracts/openapi.json` for frontend integration.
 
-A single grievance submission endpoint accepts the existing discriminated `TEXT` or `VOICE` JSON shape, language hint (`en` or `te`), source channel, UUID idempotency key and applicable consent/evidence metadata. `TEXT` uses `description`; `VOICE` uses `audio_base64` and `audio_format`. No mandatory title, category, department, employee, selected location or clarification. Validate request size and content before persistence. Example (fictional):
+A single grievance submission endpoint accepts the existing discriminated `TEXT` or `VOICE` JSON shape, language hint (`en` or `te`), source channel, UUID idempotency key and optional evidence metadata. `TEXT` uses `description`; `VOICE` uses `audio_base64` and `audio_format`. No mandatory title, category, department, employee, selected location, clarification or per-grievance AI consent. Validate request size and content before persistence. Example (fictional):
 
 ```json
 {
@@ -258,12 +258,11 @@ A single grievance submission endpoint accepts the existing discriminated `TEXT`
   "description": "The drinking water pipe in our village is leaking.",
   "language": "en",
   "source_channel": "WEB",
-  "idempotency_key": "87cff135-5299-4c3b-868a-a6921821ef92",
-  "external_ai_consent": true
+  "idempotency_key": "87cff135-5299-4c3b-868a-a6921821ef92"
 }
 ```
 
-The consent field records the citizen?s applicable authorization under the owner-approved policy. Return the existing response fields `ticket_id`, `ticket_number`, `created`, `status`, `routing_state`, `attachment_stored` with truthful values. New tickets have pending routing; reads return persisted original/derived details, actual assignment when available and citizen-visible activity, filtering internal information.
+Return the existing response fields `ticket_id`, `ticket_number`, `created`, `status`, `routing_state`, `attachment_stored` with truthful values. New tickets have pending routing; reads return persisted original/derived details, actual assignment when available and citizen-visible activity, filtering internal information.
 
 Agents are internal Python/LangGraph capabilities, not public per-agent HTTP APIs. Pre-submission AI understanding/transcription and mandatory location-confirmation flows are not required for submission. Voice transcription happens after registration; speech synthesis, resolution-plan review, work initiation and advanced staff management are deferred. Avoid mock runtime endpoints and duplicate workflow implementations. Identify all affected frontend consumers and record necessary contract changes for UI integration. Do not leave deceptive success stubs for unsupported behavior.
 
@@ -286,7 +285,7 @@ All agents share `providers/openrouter.py`; MSG91 remains separate in `providers
 
 The shared provider exposes ordinary chat, structured output, tool-call message handling and transcription capabilities as needed. Use supported native model tool calling and JSON Schema output, validate all returned contracts with Pydantic, and preserve the correspondence between requested tool calls and tool results. Model output is untrusted. The provider does not decide business routing or own specialist workflows. Agents define their own prompts, skills and permitted tools. Do not implement automatic model switching, reasoning-provider fallback or mock responses in a running application.
 
-Retain zero-data-retention and denial of provider data collection for both endpoints, with one reasoning provider and no fallback. OpenRouter-managed transcription provider routing is permitted for consented citizen audio; do not claim provider pinning. No automatic model switching is allowed. Verify available model metadata, reject reported mismatches, and fail safely when privacy requirements cannot be met. Send only minimum necessary context.
+Retain zero-data-retention and denial of provider data collection for both endpoints, with one reasoning provider and no fallback. OpenRouter-managed transcription provider routing is permitted for authenticated citizen audio; do not claim provider pinning. No automatic model switching is allowed. Verify available model metadata, reject reported mismatches, and fail safely when privacy requirements cannot be met. Send only minimum necessary context.
 
 Starting engineering defaults in `config.py` (tune after measurement):
 

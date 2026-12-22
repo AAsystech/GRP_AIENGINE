@@ -63,7 +63,7 @@ class IntegratedWorker:
                 await asyncio.sleep(2)
                 continue
             try:
-                # Select only persisted, consented and owner-bound runs before claiming.
+                # Select only persisted, owner-bound runs before claiming.
                 run_id = await self.candidate_selector()
                 if run_id is None:
                     self.last_poll = time.monotonic()

@@ -90,7 +90,6 @@ async def submit_grievance(payload: GrievanceSubmitRequest, request: Request, re
                     input_mode=payload.input_mode,
                     audio=audio,
                     evidence=evidence,
-                    external_ai_consent=payload.external_ai_consent,
                 )
                 database_write_finished = True
         if not row.created:

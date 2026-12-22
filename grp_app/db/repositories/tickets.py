@@ -63,7 +63,6 @@ async def register_submission(
     input_mode: str,
     audio: StoredFile | None,
     evidence: StoredFile | None,
-    external_ai_consent: bool = False,
 ) -> Registration:
     if input_mode == "TEXT":
         if (
@@ -157,7 +156,7 @@ async def register_submission(
             str(run_id),
             ticket_id,
             user_id,
-            Jsonb({"external_ai_consent": external_ai_consent is True}),
+            Jsonb({}),
         ),
     )
     return Registration(

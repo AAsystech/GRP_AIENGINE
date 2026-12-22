@@ -87,7 +87,7 @@ Run once per missing key, paste the generated values into the corresponding loca
 
 Reasoning uses OpenAI GPT-6 Luna through OpenRouter with a single provider and no fallback. Whisper Large V3 transcription uses OpenRouter-managed routing, with zero-data-retention, denied data collection and no model switching.
 
-Set `DEV_EMPLOYEE_AUTO_LOGIN=true` only for explicitly authorized local development and approved seeded employee accounts. Citizens and administrators use MSG91. Ordinary grievance content may be sent to OpenRouter only with the citizen's persisted submission consent and the required privacy controls.
+Set `DEV_EMPLOYEE_AUTO_LOGIN=true` only for explicitly authorized local development and approved seeded employee accounts. Citizens and administrators use MSG91. Authenticated grievance content may be sent to OpenRouter as an integral application capability, subject to the required provider privacy controls.
 
 The local employee test path reads the approved `GRP_DB/seed/seed.sql` in place and checks its pinned
 fingerprint and the current employee record. A missing or changed seed disables direct sign-in.
@@ -155,7 +155,7 @@ Run targeted unit tests during development using actual test paths or `pytest -k
 
 | Area | Required evidence |
 |---|---|
-| Identity and privacy | Challenge encryption/binding, contact validation, consent policy, mocked OTP behavior and safe provider-error handling. |
+| Identity and privacy | Challenge encryption/binding, contact validation, mocked OTP behavior and safe provider-error handling. |
 | Submission and API | Text/voice request validation, attachment checks, input redaction, mocked health/service responses and retired-route behavior. |
 | Providers and AI | Mocked HTTP responses for reasoning/transcription, model and schema validation, privacy checks, evidence integrity, retries and timeouts. |
 | Agent logic | Agent registry and schemas, scoped tool definitions, in-memory graph execution, interruption and checkpoint-context protection. |
@@ -168,9 +168,9 @@ Follow the acceptance criteria in `REQUIREMENTS.md` and verification gates in `A
 
 ## 8. Normal citizen workflow
 
-Citizens register and sign in through the normal MSG91-backed identity flow. An authenticated citizen submits a text or voice grievance through the single grievance endpoint, with the required consent for external AI processing. The API returns the persisted ticket reference; the integrated worker processes the run when consent and provider privacy requirements allow. The citizen retrieves the persisted status and any validated assignment through the normal API. Employee access remains separately authenticated and restricted to assigned grievances.
+Citizens register and sign in through the normal MSG91-backed identity flow. An authenticated citizen submits a text or voice grievance through the single grievance endpoint. The API returns the persisted ticket reference; the integrated worker processes the owner-bound run when provider privacy requirements allow. The citizen retrieves the persisted status and any validated assignment through the normal API. Employee access remains separately authenticated and restricted to assigned grievances.
 
-This describes the application runtime workflow, not an automated end-to-end test. The retained unit suite exercises isolated behavior with test doubles and does not submit a grievance to a database-backed runtime or contact external providers. Any separately authorized database integration or end-to-end verification must follow the normal citizen workflow, applicable consent and provider privacy requirements, and must be reported separately from unit test results.
+This describes the application runtime workflow, not an automated end-to-end test. The retained unit suite exercises isolated behavior with test doubles and does not submit a grievance to a database-backed runtime or contact external providers. Any separately authorized database integration or end-to-end verification must follow the normal citizen workflow and provider privacy requirements, and must be reported separately from unit test results.
 
 ## 9. API contracts and UI integration
 

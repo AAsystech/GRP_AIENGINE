@@ -500,7 +500,7 @@ def test_transcription_metadata_waits_for_indexing_without_retranscribing():
     asyncio.run(exercise())
 
 
-def test_audio_authorization_is_bound_to_consent_digest_and_run():
+def test_audio_authorization_is_bound_to_audio_digest_and_run():
     policy, context, audio = audio_fixture(b"ordinary audio input")
     policy.assert_audio_allowed(context, audio)
     with pytest.raises(PrivacyDenied):

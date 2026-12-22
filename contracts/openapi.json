@@ -5,6 +5,171 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/geography/search": {
+      "get": {
+        "tags": [
+          "geography"
+        ],
+        "summary": "Search Incident Locations",
+        "operationId": "search_incident_locations_api_v1_geography_search_get",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 160,
+              "title": "Query"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "te"
+              ],
+              "type": "string",
+              "default": "en",
+              "title": "Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LocationSearchResult"
+                  },
+                  "title": "Response Search Incident Locations Api V1 Geography Search Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/geography/countries": {
+      "get": {
+        "tags": [
+          "geography"
+        ],
+        "summary": "List Countries",
+        "operationId": "list_countries_api_v1_geography_countries_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CountryOption"
+                  },
+                  "type": "array",
+                  "title": "Response List Countries Api V1 Geography Countries Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/geography/areas": {
+      "get": {
+        "tags": [
+          "geography"
+        ],
+        "summary": "List Areas",
+        "operationId": "list_areas_api_v1_geography_areas_get",
+        "parameters": [
+          {
+            "name": "country_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "title": "Country Id"
+            }
+          },
+          {
+            "name": "parent_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parent Id"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "te"
+              ],
+              "type": "string",
+              "default": "en",
+              "title": "Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AreaOption"
+                  },
+                  "title": "Response List Areas Api V1 Geography Areas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/identity/registration/challenges": {
       "post": {
         "tags": [
@@ -163,6 +328,85 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/email/challenges": {
+      "post": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Email Challenge",
+        "operationId": "email_challenge_api_v1_identity_email_challenges_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/email/verify": {
+      "post": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Email Verify",
+        "operationId": "email_verify_api_v1_identity_email_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/logout": {
+      "post": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Identity Logout",
+        "operationId": "identity_logout_api_v1_identity_logout_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           }
@@ -340,85 +584,6 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/identity/email/challenges": {
-      "post": {
-        "tags": [
-          "identity"
-        ],
-        "summary": "Email Challenge",
-        "operationId": "email_challenge_api_v1_identity_email_challenges_post",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChallengeResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/identity/email/verify": {
-      "post": {
-        "tags": [
-          "identity"
-        ],
-        "summary": "Email Verify",
-        "operationId": "email_verify_api_v1_identity_email_verify_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EmailVerifyRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/identity/logout": {
-      "post": {
-        "tags": [
-          "identity"
-        ],
-        "summary": "Identity Logout",
-        "operationId": "identity_logout_api_v1_identity_logout_post",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
               }
             }
           }
@@ -748,171 +913,6 @@
             "content": {
               "application/json": {
                 "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/geography/search": {
-      "get": {
-        "tags": [
-          "geography"
-        ],
-        "summary": "Search Incident Locations",
-        "operationId": "search_incident_locations_api_v1_geography_search_get",
-        "parameters": [
-          {
-            "name": "query",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 2,
-              "maxLength": 160,
-              "title": "Query"
-            }
-          },
-          {
-            "name": "language",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "en",
-                "te"
-              ],
-              "type": "string",
-              "default": "en",
-              "title": "Language"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/LocationSearchResult"
-                  },
-                  "title": "Response Search Incident Locations Api V1 Geography Search Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/geography/countries": {
-      "get": {
-        "tags": [
-          "geography"
-        ],
-        "summary": "List Countries",
-        "operationId": "list_countries_api_v1_geography_countries_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CountryOption"
-                  },
-                  "type": "array",
-                  "title": "Response List Countries Api V1 Geography Countries Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/geography/areas": {
-      "get": {
-        "tags": [
-          "geography"
-        ],
-        "summary": "List Areas",
-        "operationId": "list_areas_api_v1_geography_areas_get",
-        "parameters": [
-          {
-            "name": "country_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "title": "Country Id"
-            }
-          },
-          {
-            "name": "parent_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "exclusiveMinimum": 0
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Parent Id"
-            }
-          },
-          {
-            "name": "language",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "en",
-                "te"
-              ],
-              "type": "string",
-              "default": "en",
-              "title": "Language"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/AreaOption"
-                  },
-                  "title": "Response List Areas Api V1 Geography Areas Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
               }
             }
           }
@@ -1502,11 +1502,6 @@
               }
             ],
             "title": "Confirmed Summary"
-          },
-          "external_ai_consent": {
-            "type": "boolean",
-            "title": "External Ai Consent",
-            "default": false
           },
           "source_channel": {
             "type": "string",

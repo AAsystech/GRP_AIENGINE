@@ -51,7 +51,7 @@ Accept a valid submission and persist a grievance with a unique reference before
 
 An unavailable provider, failed transcription or incomplete AI result must not cause an accepted grievance to disappear. Processing and assignment status must be truthful and recoverable.
 
-For consented citizen audio, OpenRouter may choose its inference provider while requests require zero-data-retention and deny data collection. Do not switch models or claim transcription provider pinning. Verify available model provenance and reject reported mismatches; reasoning-provider fallback remains prohibited.
+For citizen audio, OpenRouter may choose its inference provider while requests require zero-data-retention and deny data collection. Do not switch models or claim transcription provider pinning. Verify available model provenance and reject reported mismatches; reasoning-provider fallback remains prohibited.
 
 ### R-05 — AI understanding
 
@@ -102,7 +102,7 @@ The grievance workflow must recover from application or worker restart and tempo
 - Authenticate and authorize protected operations on the backend, including ticket retrieval and file access.
 - Validate all AI-derived identifiers and protected state changes against authoritative data. AI reasoning does not grant permissions.
 - Protect recordings, attachments, citizen information, credentials and sessions; do not leak sensitive content into logs or unauthorized responses.
-- The owner authorizes external processing of ordinary citizen grievance text and audio when the citizen consents. Persist and enforce consent; without it or a compatible privacy route, preserve the grievance with truthful pending status. Minimize transmitted context and exclude credentials, session tokens, OTPs and unrelated personal information.
+- AI processing is an integral application capability for authenticated citizen grievances; submission does not require per-grievance external-AI consent. Preserve authentication, ownership checks, lease fencing, provider privacy restrictions, zero-data-retention and data minimization. If a compatible privacy route is unavailable, preserve the grievance with truthful pending status. Exclude credentials, session tokens, OTPs and unrelated personal information from provider requests.
 - Do not invent government policy, official responsibilities, statutory deadlines or privileges.
 - Maintain attributable audit information for sensitive operations and assignments.
 

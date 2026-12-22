@@ -68,9 +68,9 @@ This register records the current approved design baseline for GRP_AIENGINE. It 
 
 **Decision:** OpenRouter is the sole AI model provider. Start all four agents with `openai/gpt-6-luna`; use `openai/whisper-large-v3` for transcription inside Intake. Share one async provider layer. Native tool calling, schema-validated outputs and bounded model/tool budgets. Model choice remains configurable; do not introduce automatic fallback.
 
-**Owner-approved amendment:** Ordinary citizen text and audio may be processed through OpenRouter with applicable submission consent. Automatic model switching and reasoning-provider fallback remain prohibited. OpenRouter-managed transcription provider routing is allowed, without a claim of transcription provider pinning; zero-data-retention, denied data collection, and model-mismatch rejection remain required.
+**Owner-approved amendment:** AI processing is an integral application capability. Authenticated citizen grievance text and audio are eligible for OpenRouter processing without per-grievance consent. Automatic model switching and reasoning-provider fallback remain prohibited. OpenRouter-managed transcription provider routing is allowed, without a claim of transcription provider pinning; zero-data-retention, denied data collection, and model-mismatch rejection remain required.
 
-**Rationale:** Minimize integration and model-configuration complexity. Verify provider behavior and language accuracy using synthetic development inputs, minimize transmitted data and fail safely when consent or privacy requirements are unavailable.
+**Rationale:** Minimize integration and model-configuration complexity. Verify provider behavior and language accuracy using ordinary development inputs, minimize transmitted data and fail safely when privacy requirements are unavailable.
 
 ## D-12 — Independent specialist agents
 

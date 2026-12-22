@@ -14,7 +14,7 @@ async def lease_is_live(conn: AsyncConnection, run_id, ticket_id: int, owner: st
 
 async def grievance_context_is_current(conn: AsyncConnection, scope, context) -> bool:
     cur = await conn.execute(
-        """SELECT t.created_by_user_id,t.raw_text,t.input_mode,r.input_data->'external_ai_consent' AS consent,
+        """SELECT t.created_by_user_id,t.raw_text,t.input_mode,
                   r.input_data->'transcript'->>'signature' AS transcript_signature
            FROM grp.ai_runs r JOIN grp.tickets t ON t.ticket_id=r.ticket_id
            WHERE r.run_id=%s AND r.ticket_id=%s AND r.status='RUNNING'
@@ -26,7 +26,6 @@ async def grievance_context_is_current(conn: AsyncConnection, scope, context) ->
     row = await cur.fetchone()
     return bool(
         row
-        and row["consent"] is True
         and row["created_by_user_id"] == context.user_id
         and (
             (

@@ -1,4 +1,4 @@
-"""Bounded asynchronous OpenRouter calls with consent and evidence authorization."""
+"""Bounded asynchronous OpenRouter calls with evidence authorization."""
 
 import asyncio
 import base64
@@ -93,7 +93,7 @@ class EvidencePolicy:
 
 @dataclass(frozen=True)
 class GrievanceContext:
-    """Run-scoped content obtained only from a consented database record."""
+    """Run-scoped content obtained from an owner-authorized database record."""
 
     run_id: UUID
     ticket_id: int
