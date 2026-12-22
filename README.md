@@ -40,7 +40,9 @@ This is the approved design baseline, not a claim that implementation, provider 
 
 ## Local quick start
 
-Prerequisites: Windows PowerShell, Git, Python 3.12, uv, Docker Desktop/Compose, and local credentials for PostgreSQL, MSG91 and OpenRouter as applicable.
+Prerequisites for running the application: Windows PowerShell, Git, Python 3.12, uv, Docker Desktop/Compose, and local PostgreSQL, MSG91 and OpenRouter configuration as applicable.
+
+The automated test suite does not require these services to be running or contact them. It may load normal local application settings, but does not establish a database connection or require provider credentials.
 
 ### 1. Initialize or verify GRP_DB
 
@@ -97,10 +99,10 @@ These commands and endpoints describe the target development workflow. Confirm i
 ```powershell
 uv run --locked ruff check .
 uv run --locked ruff format --check .
-uv run --locked pytest
+uv run pytest -q
 ```
 
-See [DEVELOPMENT.md](docs/DEVELOPMENT.md) for ordinary automated testing and the local citizen workflow. Verify actual persisted ticket and assignment records when integration testing is authorized. Do not treat mocked, skipped or unexecuted tests as live verification.
+`uv run pytest -q` runs the retained automated unit suite. Database and provider interactions are mocked or replaced with test doubles; the suite does not require PostgreSQL, hosted databases, live AI or OTP providers, or other external services. Passing unit tests do not establish application runtime health, database persistence, live provider behavior or end-to-end workflow success. See [DEVELOPMENT.md](docs/DEVELOPMENT.md) for the distinction between unit testing and those separate verification activities.
 
 ## Documentation
 

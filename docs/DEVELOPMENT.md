@@ -11,7 +11,7 @@ This guide describes the supported local development workflow for the backend. F
   recording and image uploads fail closed; PDF validation uses the locked Python dependency.
 - Docker Desktop/Compose and the prerequisites described by the sibling GRP_DB repository.
 - The three sibling repositories under a common workspace: `GRP_DB`, `GRP_AIENGINE`, `GRP_UI`.
-- Local-only database credentials; configured MSG91 account/widget and OpenRouter API credentials for authorized provider tests.
+- Local database and provider configuration when running the application. The automated unit suite does not require the services to be running or require provider credentials.
 
 The backend requires no separate worker terminal, Redis, Celery, cloud storage or externally hosted database. The UI has its own development workflow in GRP_UI.
 
@@ -27,7 +27,7 @@ Run backend commands from the GRP_AIENGINE root. Check the current branch and wo
 
 ## 3. Start or verify the local database
 
-GRP_DB owns schema initialization, Liquibase, seed data, native checkpoint initialization and reset operations. Read its current `README.md` and use its supported commands. Configure its own `.env` and checkpoint setup prerequisites if this is a new environment; retain existing secrets and database contents. The initialized database uses the administrator identity configured by the owner, not a backend bootstrap endpoint.
+This section is for running the application against its local database. The automated unit suite does not use this database. GRP_DB owns schema initialization, Liquibase, seed data, native checkpoint initialization and reset operations. Read its current `README.md` and use its supported commands. Configure its own `.env` and checkpoint setup prerequisites if this is a new environment; retain existing secrets and database contents. The initialized database uses the administrator identity configured by the owner, not a backend bootstrap endpoint.
 
 From the workspace root, after completing GRP_DB's prerequisites:
 
@@ -131,40 +131,46 @@ Liveness is not evidence of database readiness, healthy background processing or
 
 Implement small complete changes within the authorized scope. Read relevant source, contracts and tests; use sibling repositories as references instead of duplicating their documentation. Maintain typed request/response models and agent contracts. Test behavior through public service boundaries, real repositories and agent interfaces, rather than depending on incidental model output or internal file structure.
 
-Organize tests under `tests/` using the repository's actual test configuration. Use injected fakes for isolated provider and failure tests, never a runtime mock fallback. Use fictional ordinary test inputs and mocked HTTP responses for automated provider tests. Use disposable storage directories for file tests and an isolated or expressly authorized local PostgreSQL test target. Test setup must not alter schemas, reseed the main developer database, delete unrelated data or modify real accounts. Use the existing GRP_DB-supported initialization workflow for isolated database fixtures, with human authorization for any additional resources. The default automated test suite makes no live provider requests.
+Organize tests under `tests/` using the repository's actual test configuration. Run the retained automated unit suite with:
+
+```powershell
+uv run pytest -q
+```
+
+The suite must run without a PostgreSQL or hosted database, live OpenRouter or MSG91 provider, or other external service. Mock database and HTTP interactions or replace them with appropriate test doubles. Use fictional inputs, in-memory checkpoints where appropriate and disposable local storage paths. Do not add test database credentials, external service configuration or live provider calls to unit tests. The existing `.env.example` describes application runtime configuration, not test database configuration. Tests that import application settings may read valid local configuration values, but do not connect to the configured database.
+
+Unit test verification covers only the behavior exercised by these isolated tests. It does not verify application startup against real infrastructure, persisted database behavior, live provider behavior or the complete citizen workflow. When persistence is in scope, actual database verification remains a separate requirement. Database integration, runtime health and end-to-end verification are separate activities and must not be inferred from a passing unit suite. The normal application runtime setup and citizen workflow are documented separately above.
 
 ### Standard verification commands
 
 ```powershell
 uv run --locked ruff check .
 uv run --locked ruff format --check .
-uv run --locked pytest
+uv run pytest -q
 ```
 
-Run targeted tests during development using actual test paths or `pytest -k <expression>`. Use a formatting command only when needed for authorized files; avoid unrelated repository-wide reformatting. Make database prerequisites explicit for integration tests. Do not report skipped tests as passing. If a required test input, credential or dependency is unavailable, report the specific coverage gap.
+Run targeted unit tests during development using actual test paths or `pytest -k <expression>`. Use a formatting command only when needed for authorized files; avoid unrelated repository-wide reformatting. Do not report skipped tests as passing. If a required test input or local dependency is unavailable, report the specific coverage gap.
 
 ### Minimum verification coverage
 
 | Area | Required evidence |
 |---|---|
-| Identity | Registration, independent contact verification, OTP binding/expiry/replay/rate limits, opaque sessions, logout, account isolation and local employee bypass restrictions. |
-| Submission | Text and recorded audio use a single durable submission flow; ticket and AI run exist before processing; identical idempotent retry does not duplicate records; conflicting retry is rejected. |
-| Storage | Private audio/evidence, safe filenames, format/size/duration validation, access control, failed-write cleanup and recoverable original recording. |
-| AI understanding | Representative fictional English and Telugu test text/audio; coherent extracted facts and dynamic categories; malformed model output and bounded failure handling. |
-| Geography | Actual hierarchy searches; spelling, pronunciation and transliteration variations; missing-location assumption recorded; irreducible ambiguity stays unresolved. |
-| Routing | Actual departments and eligible employees; no predefined routing matrix; invalid IDs, unavailable employees and jurisdiction mismatch rejected. |
-| Persistence | Real local database evidence for ticket, assignment, timeline, attachment metadata, AI run, child executions and applicable audit/checkpoints. |
-| Worker | Concurrent claim protection, lease renewal/expiry, stale-worker fencing, exclusive checkpoint execution, restart/resume, idempotent replay and API responsiveness. |
-| API access | Citizen sees only own grievances; employee sees authorized assigned grievances; protected file access and administrative boundaries enforced. |
-| Privacy | Persisted citizen consent and provider privacy restrictions are enforced; automated tests use fictional inputs; no secrets or raw audio in logs/checkpoints. |
+| Identity and privacy | Challenge encryption/binding, contact validation, consent policy, mocked OTP behavior and safe provider-error handling. |
+| Submission and API | Text/voice request validation, attachment checks, input redaction, mocked health/service responses and retired-route behavior. |
+| Providers and AI | Mocked HTTP responses for reasoning/transcription, model and schema validation, privacy checks, evidence integrity, retries and timeouts. |
+| Agent logic | Agent registry and schemas, scoped tool definitions, in-memory graph execution, interruption and checkpoint-context protection. |
+| Storage | Local temporary-file tests for content validation, private keys, traversal protection and failed-write cleanup. |
+| Database configuration | URL and target validation without opening a connection or reading persisted records. |
+| Worker and lifespan | Retry/terminal failure classification and resource cleanup with mocked pools, clients and workers. |
+| Authorization behavior | Unit-level scope and validation checks with doubles; actual cross-account database access remains outside this suite. |
 
-Follow the acceptance criteria in `REQUIREMENTS.md` and verification gates in `ARCHITECTURE.md`. Backend tests, real local database tests, permitted live-provider tests and later UI/device acceptance are distinct categories of evidence. A passing mock test is not proof of model accuracy or actual assignment persistence.
+Follow the acceptance criteria in `REQUIREMENTS.md` and verification gates in `ARCHITECTURE.md`. A passing unit test is not evidence of application runtime health, real database persistence, live-provider behavior, model accuracy or end-to-end assignment success. Keep those verification categories distinct in reports.
 
 ## 8. Normal citizen workflow
 
 Citizens register and sign in through the normal MSG91-backed identity flow. An authenticated citizen submits a text or voice grievance through the single grievance endpoint, with the required consent for external AI processing. The API returns the persisted ticket reference; the integrated worker processes the run when consent and provider privacy requirements allow. The citizen retrieves the persisted status and any validated assignment through the normal API. Employee access remains separately authenticated and restricted to assigned grievances.
 
-For automated end-to-end coverage, exercise this workflow with ordinary fictional test inputs, mocked provider responses and an isolated or expressly authorized local PostgreSQL target. Verify persisted ticket, run and assignment state where the test environment permits it. Use the normal citizen authentication and submission paths. Live provider verification is outside the default automated test suite; any separately authorized provider use must follow the current consent and privacy requirements and must not be represented as automated test coverage.
+This describes the application runtime workflow, not an automated end-to-end test. The retained unit suite exercises isolated behavior with test doubles and does not submit a grievance to a database-backed runtime or contact external providers. Any separately authorized database integration or end-to-end verification must follow the normal citizen workflow, applicable consent and provider privacy requirements, and must be reported separately from unit test results.
 
 ## 9. API contracts and UI integration
 

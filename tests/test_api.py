@@ -10,7 +10,7 @@ from fastapi import HTTPException
 
 import pytest
 
-from grp_app.db.connection import check_schema, create_pool, validate_database_url
+from grp_app.db.connection import create_pool, validate_database_url
 from grp_app.main import app
 from grp_app.api.schemas import (
     GrievanceAttachmentUpload,
@@ -255,25 +255,6 @@ def test_readiness_fails_safely_without_database(monkeypatch):
         assert "password" not in response.text.lower()
 
 
-def test_database_readiness_detects_a_real_connection_outage():
-    from psycopg_pool import AsyncConnectionPool, PoolTimeout
-
-    async def exercise():
-        pool = AsyncConnectionPool(
-            "host=127.0.0.1 port=1 dbname=grp_dev user=unavailable password=unavailable",
-            min_size=0,
-            max_size=1,
-            timeout=0.5,
-            open=False,
-        )
-        await pool.open()
-        try:
-            with pytest.raises(PoolTimeout):
-                await check_schema(pool)
-        finally:
-            await pool.close()
-
-    asyncio.run(exercise())
 
 
 @pytest.mark.parametrize(

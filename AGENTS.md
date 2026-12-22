@@ -128,10 +128,11 @@ Implementation is not complete until applicable verification has been performed.
 
 - Write meaningful tests for new and modified behavior.
 - Include negative cases for authentication, authorization and validation.
-- Run relevant unit, integration and regression tests.
-- Verify actual database interactions when persistent behavior is affected.
+- Run the retained automated unit suite with `uv run pytest -q`.
+- The retained automated suite must not require a running or hosted database, live AI or OTP provider, or other external service. Replace database and provider interactions with mocks or appropriate test doubles.
+- Unit test results do not verify application startup, persisted database behavior, live provider behavior or the complete citizen workflow. Report these as separate runtime, database integration or end-to-end verification concerns when they are in scope.
+- When persistent behavior is in scope, unit tests alone do not verify database interactions; identify actual persistence verification as a separate requirement and report if it was not performed.
 - Verify failure and recovery behavior where applicable.
-- Use isolated or explicitly authorized local test environments.
 - Do not delete, weaken or bypass valid tests to obtain passing results.
 - Do not fabricate test results or claim unexecuted checks passed.
 
