@@ -5,6 +5,8 @@ import re
 
 import httpx
 
+from grp_app.providers.otp import OTPHttpError, OTPProvider, OTPProviderError, OTPRejected, OTPUncertain
+
 
 SAFE_PROVIDER_MARKERS = frozenset(
     {
@@ -89,39 +91,31 @@ def provider_error_category(body: object) -> str:
     return "provider_rejected"
 
 
-class Msg91Error(Exception):
+class Msg91Error(OTPProviderError):
     """MSG91 could not complete a request."""
 
 
-class Msg91HttpError(Msg91Error):
+class Msg91HttpError(Msg91Error, OTPHttpError):
     """A sanitized HTTP failure; response content is not retained."""
 
     def __init__(self, status: int):
-        super().__init__("Identity provider unavailable")
-        self.http_status = status
-        self.category = (
-            "authentication"
-            if status in {401, 403}
-            else "rate_limit"
-            if status == 429
-            else "unavailable"
-        )
+        OTPHttpError.__init__(self, status)
 
 
-class Msg91Rejected(Msg91Error):
+class Msg91Rejected(Msg91Error, OTPRejected):
     """The provider explicitly rejected a request."""
 
     def __init__(self, body: object):
-        super().__init__("Identity provider rejected request")
-        self.category = provider_error_category(body)
-        self.markers = provider_error_markers(body)
+        OTPRejected.__init__(
+            self, provider_error_category(body), provider_error_markers(body)
+        )
 
 
-class Msg91Uncertain(Msg91Error):
+class Msg91Uncertain(Msg91Error, OTPUncertain):
     """Verification may have consumed the OTP without establishing identity."""
 
 
-class AsyncMsg91:
+class AsyncMsg91(OTPProvider):
     def __init__(self, client: httpx.AsyncClient, auth_key: str, widget_id: str):
         self._client = client
         self._auth_key = auth_key

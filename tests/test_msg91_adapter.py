@@ -12,7 +12,22 @@ from grp_app.providers.msg91 import (
     Msg91Rejected,
     Msg91Uncertain,
 )
+from grp_app.providers.otp import (
+    OTPHttpError,
+    OTPProvider,
+    OTPProviderError,
+    OTPRejected,
+    OTPUncertain,
+)
 from grp_app.auth.login import log_send_failure
+
+
+def test_async_msg91_implements_common_provider_contract():
+    class Client:
+        pass
+
+    provider = AsyncMsg91(Client(), "key", "widget")
+    assert isinstance(provider, OTPProvider)
 
 
 def test_widget_send_retry_verify_and_contact_binding():
@@ -76,6 +91,8 @@ def test_provider_rejection_exposes_only_fixed_category():
             provider = AsyncMsg91(client, "synthetic-key", "widget")
             with pytest.raises(Msg91Rejected) as failure:
                 await provider.send("+10000000000")
+            assert isinstance(failure.value, OTPRejected)
+            assert isinstance(failure.value, OTPProviderError)
             assert failure.value.category == "widget_id_invalid"
             assert set(failure.value.markers) <= {"widget", "invalid"}
             assert all(
@@ -100,6 +117,8 @@ def test_http_error_exposes_only_status_and_fixed_category(status, category):
         ) as client:
             with pytest.raises(Msg91HttpError) as failure:
                 await AsyncMsg91(client, "key", "widget").send("+10000000000")
+            assert isinstance(failure.value, OTPHttpError)
+            assert isinstance(failure.value, OTPProviderError)
             assert failure.value.http_status == status
             assert failure.value.category == category
             assert "private" not in str(failure.value)
@@ -208,6 +227,7 @@ def test_explicit_otp_rejection_differs_from_indeterminate_verification():
                 error_type = Msg91Rejected if scenario == "rejected" else Msg91Uncertain
                 with pytest.raises(error_type) as failure:
                     await provider.verify("private-reference", "123456", "+10000000000")
+                assert isinstance(failure.value, OTPRejected if scenario == "rejected" else OTPUncertain)
                 assert "private" not in str(failure.value)
 
     asyncio.run(exercise())

@@ -16,7 +16,7 @@ from grp_app.identity_contracts import (
     normalize_email,
     session_digest,
 )
-from grp_app.providers.msg91 import Msg91Error, Msg91HttpError, Msg91Rejected, Msg91Uncertain
+from grp_app.providers.otp import OTPHttpError, OTPProvider, OTPProviderError, OTPRejected, OTPUncertain
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -39,11 +39,11 @@ def log_send_failure(challenge_id: UUID, error: Exception) -> None:
         "provider_rejected",
     }
     category = (
-        error.category if isinstance(error, (Msg91Rejected, Msg91HttpError)) else "unavailable"
+        error.category if isinstance(error, (OTPRejected, OTPHttpError)) else "unavailable"
     )
     if not isinstance(category, str) or category not in allowed:
         category = "unavailable"
-    status = error.http_status if isinstance(error, Msg91HttpError) else None
+    status = error.http_status if isinstance(error, OTPHttpError) else None
     if not isinstance(status, int) or isinstance(status, bool) or not 100 <= status <= 599:
         status = None
     logger.warning(
@@ -76,7 +76,7 @@ def normalize_contact(value: str) -> str:
 
 
 class LoginService:
-    def __init__(self, pool, provider, config):
+    def __init__(self, pool, provider: OTPProvider, config):
         self.pool, self.provider = pool, provider
         self.binding_key = base64.b64decode(
             config.identity_binding_hmac_key.get_secret_value(), altchars=b"-_"
@@ -136,7 +136,7 @@ class LoginService:
                 async with conn.transaction():
                     if not await challenges.set_provider_reference(conn, challenge_id, protected):
                         raise IdentityUnavailable
-        except (Msg91Error, ValueError) as exc:
+        except (OTPProviderError, ValueError) as exc:
             async with self.pool.connection() as conn:
                 await challenges.mark_send_failed(conn, challenge_id)
             log_send_failure(challenge_id, exc)
@@ -186,13 +186,13 @@ class LoginService:
                 account["type_code"]
             ]
             return token, landing
-        except (Msg91Error, ValueError, InvalidLogin) as exc:
+        except (OTPProviderError, ValueError, InvalidLogin) as exc:
             async with self.pool.connection() as conn:
                 async with conn.transaction():
                     await challenges.release_verification(
                         conn,
                         challenge_id,
-                        uncertain=provider_verified or isinstance(exc, Msg91Uncertain),
+                        uncertain=provider_verified or isinstance(exc, OTPUncertain),
                     )
                     await challenges.audit_failed_verification(
                         conn, challenge_id, challenge["user_id"]
@@ -267,7 +267,7 @@ class LoginService:
                 async with conn.transaction():
                     if not await challenges.set_provider_reference(conn, challenge_id, protected):
                         raise IdentityUnavailable
-        except (Msg91Error, ValueError) as exc:
+        except (OTPProviderError, ValueError) as exc:
             async with self.pool.connection() as conn:
                 await challenges.mark_send_failed(conn, challenge_id)
             log_send_failure(challenge_id, exc)
@@ -316,13 +316,13 @@ class LoginService:
                     if not await challenges.consume_challenge(conn, challenge_id, user_id, "LINK"):
                         raise InvalidLogin
                     await challenges.audit_email_verified(conn, user_id, challenge_id)
-        except (Msg91Error, ValueError, InvalidLogin) as exc:
+        except (OTPProviderError, ValueError, InvalidLogin) as exc:
             async with self.pool.connection() as conn:
                 async with conn.transaction():
                     await challenges.release_verification(
                         conn,
                         challenge_id,
-                        uncertain=provider_verified or isinstance(exc, Msg91Uncertain),
+                        uncertain=provider_verified or isinstance(exc, OTPUncertain),
                     )
                     await challenges.audit_failed_verification(
                         conn, challenge_id, challenge["user_id"], "EMAIL_VERIFY_FAILED"

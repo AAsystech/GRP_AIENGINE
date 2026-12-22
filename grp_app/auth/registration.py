@@ -16,7 +16,7 @@ from grp_app.auth.login import (
 from grp_app.challenge_crypto import decrypt_request_id, encrypt_request_id
 from grp_app.db.repositories import challenges, registration
 from grp_app.identity_contracts import challenge_binding
-from grp_app.providers.msg91 import Msg91Error, Msg91Uncertain
+from grp_app.providers.otp import OTPProviderError, OTPUncertain
 
 
 class RegistrationService(LoginService):
@@ -66,7 +66,7 @@ class RegistrationService(LoginService):
                 async with conn.transaction():
                     if not await challenges.set_provider_reference(conn, challenge_id, protected):
                         raise IdentityUnavailable
-        except (Msg91Error, ValueError) as exc:
+        except (OTPProviderError, ValueError) as exc:
             async with self.pool.connection() as conn:
                 await challenges.mark_send_failed(conn, challenge_id)
             log_send_failure(challenge_id, exc)
@@ -119,13 +119,13 @@ class RegistrationService(LoginService):
                     if not await challenges.link_registration(conn, challenge_id, user_id):
                         raise InvalidLogin
                     await registration.audit_registration(conn, user_id)
-        except (Msg91Error, ValueError, InvalidLogin, IntegrityError) as exc:
+        except (OTPProviderError, ValueError, InvalidLogin, IntegrityError) as exc:
             async with self.pool.connection() as conn:
                 async with conn.transaction():
                     await challenges.release_verification(
                         conn,
                         challenge_id,
-                        uncertain=provider_verified or isinstance(exc, Msg91Uncertain),
+                        uncertain=provider_verified or isinstance(exc, OTPUncertain),
                     )
                     await challenges.audit_failed_verification(
                         conn, challenge_id, None, "REGISTER_VERIFY_FAILED"
