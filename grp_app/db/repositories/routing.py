@@ -71,15 +71,7 @@ class RoutingPersistence:
             intake = IntakeResult.model_validate(intake.model_dump(), strict=True)
         if geography is not None:
             geography = GeographyResult.model_validate(geography.model_dump(), strict=True)
-            declined_assumption = (
-                geography.source == "registered_assumption"
-                and geography.location_id is not None
-                and outcome.location_id is None
-                and outcome.unresolved_reason == "LOCATION_UNRESOLVED"
-                and intake is not None
-                and not intake.explicit_location
-            )
-            if geography.location_id != outcome.location_id and not declined_assumption:
+            if geography.location_id != outcome.location_id:
                 raise RoutingConflict("Geographic result is inconsistent")
         if not isinstance(execution_id, UUID):
             raise RoutingConflict("Execution record is unavailable")

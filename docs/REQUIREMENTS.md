@@ -65,9 +65,9 @@ Resolve the incident location using AI reasoning and controlled searches of the 
 
 The AI must be able to interpret spelling mistakes, pronunciation and transcription variations, transliteration between languages, abbreviations, alternate place names, landmarks and surrounding locality clues. Where needed, it generates alternate search terms, queries related geographic records, examines parent-child relationships, compares candidates and refines its search until a sufficiently supported match is found or the bounded search is exhausted.
 
-Prefer incident-location evidence in the grievance. Use registered geography to disambiguate plausible matches; if no incident location is supplied, the registered address may be used as an explicitly identified routing assumption. Do not silently replace a conflicting incident location with the residence.
+Always prefer an incident location that is successfully resolved against authoritative records. If the incident location is missing, ambiguous, or cannot be found, use the citizen's registered geography as an explicitly identified routing assumption. Use the registered location only when incident resolution did not succeed.
 
-The selected location must correspond to an actual authoritative geographic record. Preserve source wording, location provenance and material uncertainty. If the evidence remains insufficient or contradictory, record an unresolved location and route for authorized internal review rather than guessing. No mandatory citizen clarification step is introduced in the initial submission flow.
+The selected location and any officer jurisdiction must be validated against actual authoritative geographic records. Preserve the original grievance, source wording, location evidence, `registered_assumption` provenance and material uncertainty. Return an unresolved location only when neither incident nor registered geography can be established. No mandatory citizen clarification step is introduced in the initial submission flow.
 
 ### R-07 — AI-led department and employee selection
 
@@ -117,7 +117,7 @@ Provide a simple bilingual experience, durable persistence, understandable statu
 | AC-01 | An authorized citizen can register or sign in and submit a grievance without selecting a category, department or employee. |
 | AC-02 | Text and voice use the same business submission flow; each accepted grievance receives a persisted reference before AI completion. |
 | AC-03 | AI extracts a coherent issue, title, summary and dynamic category from representative English and Telugu inputs. |
-| AC-04 | AI uses iterative searches and geographic context to resolve representative misspellings, mispronunciations, transliterations and ambiguous place names to supported database records; irreducibly ambiguous cases remain unresolved. |
+| AC-04 | AI uses iterative searches and geographic context to resolve representative variations. A resolved incident location takes precedence; missing, ambiguous or unresolvable incident locations use validated registered geography with `registered_assumption` provenance, and location is unresolved only if neither can be established. |
 | AC-05 | AI selects a suitable actual department and employee without a manually maintained routing matrix; the backend validates the recipient against real department and jurisdiction information before writing the assignment. |
 | AC-06 | A citizen can retrieve the saved ticket, status, department and actual assignee name/designation; an authorized employee can retrieve their own assigned ticket. |
 | AC-07 | Missing location evidence, unavailable recipients or provider failures produce truthful pending/review outcomes and do not fabricate results or lose accepted records. |

@@ -136,10 +136,6 @@ class SupervisorExecutor:
                 if (
                     (location.source == "unresolved") != (location.location_id is None)
                     or (
-                        intake_result.explicit_location
-                        and location.source == "registered_assumption"
-                    )
-                    or (
                         state["decision"]["action"] == "unresolved"
                         and route.employee_id is not None
                     )
@@ -159,17 +155,9 @@ class SupervisorExecutor:
                     "employees", []
                 ):
                     raise ValueError("Unobserved employee")
-                # A specialist may decline to route on a registered-address assumption.
-                # Keep the assumption as evidence, but do not persist it as the incident.
-                selected_location = (
-                    None
-                    if location.source == "registered_assumption"
-                    and route.unresolved_reason == "LOCATION_UNRESOLVED"
-                    else location.location_id
-                )
                 outcome = RoutingOutcome(
                     operation_id=uuid5(scope.run_id, "routing-finalize"),
-                    location_id=selected_location,
+                    location_id=location.location_id,
                     department_id=route.department_id,
                     employee_id=route.employee_id,
                     unresolved_reason=route.unresolved_reason,

@@ -116,7 +116,7 @@ Implement autonomous bounded geographical investigation using the actual hierarc
 
 Acceptance:
 - Representative test inputs exercise misspelling, pronunciation/transcription variants, transliteration, duplicate names, parent-child relationships and missing incident location.
-- Supported matches return real geographic IDs; missing location may use an explicitly recorded registered-address assumption. Conflicting or irreducibly ambiguous locations remain unresolved rather than being silently replaced.
+- Supported incident matches take precedence; missing, ambiguous or unresolvable incident locations use a validated registered geography with `registered_assumption` provenance. A location remains unresolved only when neither source can be established.
 - No hardcoded location list or single exact-string lookup requirement; bounded tool use and deterministic ID validation are tested.
 
 ### B-10 — Routing Assignment Agent and validated persistence
