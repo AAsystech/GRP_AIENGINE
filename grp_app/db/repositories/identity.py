@@ -67,23 +67,30 @@ async def update_language(conn: AsyncConnection, user_id: int, language: str) ->
     )
 
 
-async def seed_employee_matches(
-    conn: AsyncConnection, email: str, seed: tuple[int, int, int, int]
-) -> bool:
-    user_id, role_id, department_id, org_unit_id = seed
+async def development_employee_by_email(conn: AsyncConnection, email: str) -> dict | None:
     cur = await conn.execute(
-        """SELECT 1 FROM grp.users u
-           JOIN grp.user_type t ON t.user_type_id=u.user_type_id AND t.type_code='GOVT_EMP' AND t.is_active IS TRUE
-           JOIN grp.roles r ON r.role_id=u.role_id AND r.is_active IS TRUE
-           JOIN grp.departments d ON d.department_id=u.department_id AND d.is_active IS TRUE
-           WHERE u.user_id=%s AND u.role_id=%s AND u.department_id=%s AND u.org_unit_id=%s
-             AND lower(btrim(u.email))=%s AND u.is_active IS TRUE AND u.is_verified IS TRUE
-             AND u.verification_method='ADMIN_PROVISIONED' AND u.employment_status='ACTIVE'
-             AND NOT EXISTS (SELECT 1 FROM grp.users other WHERE other.user_id<>u.user_id
-                             AND lower(btrim(other.email))=%s)""",
-        (user_id, role_id, department_id, org_unit_id, email, email),
+        """SELECT user_id,role_id,department_id,org_unit_id
+           FROM grp.users
+           WHERE lower(btrim(email))=%s AND user_type_id=2
+             AND is_active IS TRUE AND is_verified IS TRUE
+             AND employment_status='ACTIVE' AND verification_method='ADMIN_PROVISIONED'
+           LIMIT 2""",
+        (email,),
     )
-    return await cur.fetchone() is not None
+    rows = await cur.fetchall()
+    return rows[0] if len(rows) == 1 else None
+
+
+async def development_employee_by_id(conn: AsyncConnection, user_id: int) -> dict | None:
+    cur = await conn.execute(
+        """SELECT user_id,role_id,department_id,org_unit_id
+           FROM grp.users
+           WHERE user_id=%s AND user_type_id=2
+             AND is_active IS TRUE AND is_verified IS TRUE
+             AND employment_status='ACTIVE' AND verification_method='ADMIN_PROVISIONED'""",
+        (user_id,),
+    )
+    return await cur.fetchone()
 
 
 async def issue_development_session(conn: AsyncConnection, user_id: int, digest: bytes) -> None:
