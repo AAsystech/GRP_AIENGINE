@@ -59,8 +59,11 @@ class RegistrationService(LoginService):
             return challenge_id
         try:
             reference = await self.provider.send(phone)
+            tagged_reference = self._protect_provider_reference(reference)
             protected = base64.b64encode(
-                encrypt_request_id(self.encryption_key, challenge_id, "REGISTER", reference)
+                encrypt_request_id(
+                    self.encryption_key, challenge_id, "REGISTER", tagged_reference
+                )
             ).decode("ascii")
             async with self.pool.connection() as conn:
                 async with conn.transaction():
@@ -101,6 +104,7 @@ class RegistrationService(LoginService):
                 "REGISTER",
                 base64.b64decode(challenge["provider_reference"], validate=True),
             )
+            reference = self._provider_reference_for_active_provider(reference)
             await self.provider.verify(reference, otp, phone)
             provider_verified = True
             async with self.pool.connection() as conn:

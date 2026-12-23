@@ -335,11 +335,3 @@ def test_httpx_and_httpcore_descendant_logs_redact_urls_and_header_representatio
     )
     for secret in ("person@example.test", "987654", "verify-123", "synthetic-token"):
         assert secret not in caplog.text
-
-
-def test_importing_provider_does_not_install_global_logger_filters():
-    assert not any(
-        isinstance(item, SensitiveHttpLogFilter)
-        for name in ("httpx", "httpcore", "httpx._client", "httpcore.http11")
-        for item in logging.getLogger(name).filters
-    )

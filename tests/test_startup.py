@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from grp_app.main import app
 from grp_app.runtime.checkpoints import CheckpointFactory
+from grp_app.providers.otp import OTPProvider
 
 
 def test_standalone_worker_entry_point_is_absent():
@@ -18,6 +19,8 @@ def test_serving_lifespan_provides_checkpoint_factory():
     with TestClient(app) as client:
         assert isinstance(client.app.state.checkpoints, CheckpointFactory)
         assert client.app.state.checkpoints.pool is client.app.state.db_pool
+        assert isinstance(client.app.state.otp_provider, OTPProvider)
+        assert not hasattr(client.app.state, "msg91")
 
 
 @pytest.mark.parametrize(

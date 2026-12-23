@@ -39,6 +39,8 @@ class OTPUncertain(OTPProviderError):
 class OTPProvider(Protocol):
     """Asynchronous interface implemented by OTP delivery providers."""
 
+    provider_id: str
+
     @property
     def configured(self) -> bool:
         """Whether the provider has the settings required to make requests."""

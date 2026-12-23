@@ -116,6 +116,8 @@ class Msg91Uncertain(Msg91Error, OTPUncertain):
 
 
 class AsyncMsg91(OTPProvider):
+    provider_id = "msg91"
+
     def __init__(self, client: httpx.AsyncClient, auth_key: str, widget_id: str):
         self._client = client
         self._auth_key = auth_key

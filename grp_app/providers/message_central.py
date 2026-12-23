@@ -37,6 +37,11 @@ class SensitiveHttpLogFilter(logging.Filter):
             r"(?i)(authToken\s*[=:]\s*)[^\s,\"'}>]+", r"\1<redacted>", message
         )
         message = re.sub(
+            r"(?i)((?:x-)?(?:otp|code|contact|email|mobileNumber|verificationId|phone)\s*[=:]\s*)(?:b)?(['\"]?)[^\s,;}'\"]+",
+            r"\1\2<redacted>",
+            message,
+        )
+        message = re.sub(
             r"(?i)(['\"](?:x-)?(?:contact|email|mobileNumber|verificationId|otp|code)['\"]\s*:\s*(?:b)?['\"])[^'\"]*(['\"])",
             r"\1<redacted>\2",
             message,
@@ -46,8 +51,34 @@ class SensitiveHttpLogFilter(logging.Filter):
         return True
 
 
+def configure_sensitive_http_logging() -> None:
+    """Redact application handlers and suppress HTTP transport debug output."""
+    sensitive_filter = SensitiveHttpLogFilter()
+    root = logging.getLogger()
+    loggers = [candidate for candidate in logging.Logger.manager.loggerDict.values() if isinstance(candidate, logging.Logger)]
+    handlers = {*root.handlers, logging.lastResort}
+    for candidate in loggers:
+        handlers.update(candidate.handlers)
+    for handler in handlers:
+        if not any(isinstance(item, SensitiveHttpLogFilter) for item in handler.filters):
+            handler.addFilter(sensitive_filter)
+    for candidate in loggers:
+        if not (
+            candidate.name == "httpx"
+            or candidate.name.startswith("httpx.")
+            or candidate.name == "httpcore"
+            or candidate.name.startswith("httpcore.")
+        ):
+            continue
+        candidate.setLevel(logging.WARNING)
+        if not any(isinstance(item, SensitiveHttpLogFilter) for item in candidate.filters):
+            candidate.addFilter(sensitive_filter)
+
+
 class AsyncMessageCentral(OTPProvider):
     """Async adapter for Message Central's VerifyNow SMS and email APIs."""
+
+    provider_id = "message_central"
 
     def __init__(self, client: httpx.AsyncClient, auth_token: str, otp_length: int = 6):
         self._client = client

@@ -32,7 +32,8 @@ from grp_app.runtime.worker import IntegratedWorker
 from grp_app.runtime.authorization import GrievanceRunSelector
 from grp_app.agents.supervisor.graph import SupervisorExecutor
 from grp_app.agents.registry import Stage2Registry
-from grp_app.providers.msg91 import AsyncMsg91
+from grp_app.providers.factory import create_otp_provider
+from grp_app.providers.message_central import configure_sensitive_http_logging
 from grp_app.providers.openrouter import AsyncOpenRouter, GrievancePolicy
 import base64
 import uuid
@@ -46,9 +47,7 @@ except (ValueError, TypeError):
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    # HTTPX's informational request log includes complete query strings, which
-    # can expose provider generation identifiers. Diagnostics use sanitized logs.
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    configure_sensitive_http_logging()
     try:
         config = settings
         pool = create_pool(config.psycopg_database_url)
@@ -66,10 +65,8 @@ async def lifespan(application: FastAPI):
             timeout=httpx.Timeout(20.0), follow_redirects=False
         )
         resources.push_async_callback(application.state.http_client.aclose)
-        application.state.msg91 = AsyncMsg91(
-            application.state.http_client,
-            config.msg91_auth_key.get_secret_value(),
-            config.msg91_widget_id,
+        application.state.otp_provider = create_otp_provider(
+            application.state.http_client, config
         )
         grievance_policy = GrievancePolicy(
             base64.b64decode(config.identity_binding_hmac_key.get_secret_value(), altchars=b"-_")
@@ -198,7 +195,7 @@ async def validation_error(request: Request, exc: RequestValidationError):
 
 async def audit_invalid_identity_input(request: Request) -> None:
     service = LoginService(
-        request.app.state.db_pool, request.app.state.msg91, request.app.state.config
+        request.app.state.db_pool, request.app.state.otp_provider, request.app.state.config
     )
     ip = request.client.host if request.client else "unknown"
     async with request.app.state.db_pool.connection() as connection:

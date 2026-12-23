@@ -19,7 +19,9 @@ async def identity_profile(request: Request, response: Response):
             row = await citizen_profile(connection, principal["user_id"])
             if row:
                 service = LoginService(
-                    request.app.state.db_pool, request.app.state.msg91, request.app.state.config
+                    request.app.state.db_pool,
+                    request.app.state.otp_provider,
+                    request.app.state.config,
                 )
                 verified = await service.email_is_verified(
                     connection, principal["user_id"], row["email"]

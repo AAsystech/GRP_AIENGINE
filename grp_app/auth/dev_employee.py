@@ -88,7 +88,7 @@ async def try_development_login(request, raw_contact: str) -> str | None:
     seed = directory.get(email)
     if seed is None:
         return None
-    service = LoginService(request.app.state.db_pool, request.app.state.msg91, config)
+    service = LoginService(request.app.state.db_pool, request.app.state.otp_provider, config)
     async with request.app.state.db_pool.connection() as conn:
         async with conn.transaction():
             await challenges.reserve_issue(

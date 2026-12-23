@@ -8,6 +8,7 @@ from grp_app.providers.otp import (
 
 
 class StubOTPProvider:
+    provider_id = "stub"
     configured = True
 
     async def send(self, normalized_contact: str) -> str:

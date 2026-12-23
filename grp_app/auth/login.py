@@ -19,6 +19,8 @@ from grp_app.identity_contracts import (
 from grp_app.providers.otp import OTPHttpError, OTPProvider, OTPProviderError, OTPRejected, OTPUncertain
 
 logger = logging.getLogger("uvicorn.error")
+_PROVIDER_REFERENCE_PREFIX = "grp-otp-v1:"
+_OTP_PROVIDER_IDS = frozenset({"msg91", "message_central"})
 
 
 def log_send_failure(challenge_id: UUID, error: Exception) -> None:
@@ -88,6 +90,27 @@ class LoginService:
             config.identity_session_hmac_key.get_secret_value(), altchars=b"-_"
         )
 
+    def _protect_provider_reference(self, reference: str) -> str:
+        provider_id = getattr(self.provider, "provider_id", "msg91")
+        if provider_id not in _OTP_PROVIDER_IDS or not reference:
+            raise ValueError("Invalid OTP provider reference")
+        return f"{_PROVIDER_REFERENCE_PREFIX}{provider_id}:{reference}"
+
+    def _provider_reference_for_active_provider(self, reference: str) -> str:
+        if reference.startswith(_PROVIDER_REFERENCE_PREFIX):
+            provider_id, separator, provider_reference = reference[
+                len(_PROVIDER_REFERENCE_PREFIX) :
+            ].partition(":")
+            if not separator or provider_id not in _OTP_PROVIDER_IDS or not provider_reference:
+                raise OTPUncertain("Identity provider verification is uncertain")
+        else:
+            # Challenges issued before provider tags were introduced used MSG91.
+            provider_id, provider_reference = "msg91", reference
+        active_provider_id = getattr(self.provider, "provider_id", "msg91")
+        if provider_id != active_provider_id:
+            raise OTPUncertain("Identity provider verification is uncertain")
+        return provider_reference
+
     def _digest(self, scope: str, value: str) -> bytes:
         return hmac.digest(
             self.binding_key, scope.encode("ascii") + b"\0" + value.encode("utf-8"), hashlib.sha256
@@ -129,8 +152,9 @@ class LoginService:
             return challenge_id
         try:
             reference = await self.provider.send(contact)
+            tagged_reference = self._protect_provider_reference(reference)
             protected = base64.b64encode(
-                encrypt_request_id(self.encryption_key, challenge_id, "LOGIN", reference)
+                encrypt_request_id(self.encryption_key, challenge_id, "LOGIN", tagged_reference)
             ).decode("ascii")
             async with self.pool.connection() as conn:
                 async with conn.transaction():
@@ -167,6 +191,7 @@ class LoginService:
                 "LOGIN",
                 base64.b64decode(challenge["provider_reference"], validate=True),
             )
+            reference = self._provider_reference_for_active_provider(reference)
             await self.provider.verify(reference, otp, contact)
             provider_verified = True
             token = new_session_token()
@@ -260,8 +285,9 @@ class LoginService:
                 )
         try:
             reference = await self.provider.send(email)
+            tagged_reference = self._protect_provider_reference(reference)
             protected = base64.b64encode(
-                encrypt_request_id(self.encryption_key, challenge_id, "LINK", reference)
+                encrypt_request_id(self.encryption_key, challenge_id, "LINK", tagged_reference)
             ).decode("ascii")
             async with self.pool.connection() as conn:
                 async with conn.transaction():
@@ -305,6 +331,7 @@ class LoginService:
                 "LINK",
                 base64.b64decode(challenge["provider_reference"], validate=True),
             )
+            reference = self._provider_reference_for_active_provider(reference)
             await self.provider.verify(reference, otp, email)
             provider_verified = True
             async with self.pool.connection() as conn:

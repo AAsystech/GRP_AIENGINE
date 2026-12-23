@@ -40,7 +40,7 @@ async def registration_challenge(
     response.headers["Cache-Control"] = "no-store"
     try:
         service = RegistrationService(
-            request.app.state.db_pool, request.app.state.msg91, request.app.state.config
+            request.app.state.db_pool, request.app.state.otp_provider, request.app.state.config
         )
         challenge = await service.begin_registration(
             profile, request.client.host if request.client else "unknown"
@@ -77,7 +77,7 @@ async def registration_verify(
     response.headers["Cache-Control"] = "no-store"
     try:
         service = RegistrationService(
-            request.app.state.db_pool, request.app.state.msg91, request.app.state.config
+            request.app.state.db_pool, request.app.state.otp_provider, request.app.state.config
         )
         await service.complete_registration(payload.challenge_id, payload.profile, payload.otp)
         return {"status": "registered", "next_step": "sign_in"}
@@ -110,7 +110,7 @@ async def login_challenge(payload: LoginChallengeRequest, request: Request, resp
             )
             return {"status": "authenticated", "landing": "officer"}
         service = LoginService(
-            request.app.state.db_pool, request.app.state.msg91, request.app.state.config
+            request.app.state.db_pool, request.app.state.otp_provider, request.app.state.config
         )
         challenge = await service.begin(
             payload.contact, request.client.host if request.client else "unknown"
@@ -129,7 +129,7 @@ async def login_verify(payload: LoginVerifyRequest, request: Request, response: 
     check_identity_origin(request)
     try:
         service = LoginService(
-            request.app.state.db_pool, request.app.state.msg91, request.app.state.config
+            request.app.state.db_pool, request.app.state.otp_provider, request.app.state.config
         )
         token, landing = await service.verify(payload.challenge_id, payload.contact, payload.otp)
         response.set_cookie(
@@ -172,7 +172,7 @@ async def email_challenge(request: Request, response: Response):
         async with request.app.state.db_pool.connection() as connection:
             principal = await current_citizen(connection, request)
         service = LoginService(
-            request.app.state.db_pool, request.app.state.msg91, request.app.state.config
+            request.app.state.db_pool, request.app.state.otp_provider, request.app.state.config
         )
         challenge = await service.begin_email(
             principal["user_id"], session, request.client.host if request.client else "unknown"
@@ -197,7 +197,7 @@ async def email_verify(payload: EmailVerifyRequest, request: Request, response: 
         async with request.app.state.db_pool.connection() as connection:
             principal = await current_citizen(connection, request)
         service = LoginService(
-            request.app.state.db_pool, request.app.state.msg91, request.app.state.config
+            request.app.state.db_pool, request.app.state.otp_provider, request.app.state.config
         )
         await service.verify_email(principal["user_id"], session, payload.challenge_id, payload.otp)
         return {"status": "verified"}

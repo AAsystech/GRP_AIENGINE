@@ -3,6 +3,7 @@
 import base64
 import binascii
 import re
+from typing import Literal
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,8 +20,10 @@ class AppConfig(BaseSettings):
         "http://localhost:8082,http://127.0.0.1:8082,http://localhost:19006"
     )
     database_url: SecretStr
+    otp_provider: Literal["msg91", "message_central"] = "msg91"
     msg91_auth_key: SecretStr = SecretStr("")
     msg91_widget_id: str = ""
+    message_central_auth_token: SecretStr = SecretStr("")
     openrouter_api_key: SecretStr = SecretStr("")
     openrouter_reasoning_model: str = "openai/gpt-6-luna"
     openrouter_reasoning_provider: str = "openai"
