@@ -8,30 +8,42 @@ import re
 import httpx
 
 from grp_app.providers.otp import OTPHttpError, OTPProvider, OTPProviderError, OTPRejected, OTPUncertain
+from grp_app.identity_contracts import normalize_email, normalize_mobile
 
 _BASE_URL = "https://cpaas.messagecentral.com/verification/v3"
 _MAX_RESPONSE_BYTES = 16_384
 _MOBILE = re.compile(r"^\+(91|1)([0-9]{10})$")
 _EMAIL = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
-_EXPLICIT_OTP_FAILURES = {700, 702, 703, 705, 800}
+_EXPLICIT_OTP_FAILURES = {702, 705}
 
 
-class _SensitiveHttpLogFilter(logging.Filter):
-    """Remove request query strings and auth tokens from HTTP client debug logs."""
+class SensitiveHttpLogFilter(logging.Filter):
+    """Redact sensitive HTTP request details when installed on application handlers."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         message = record.getMessage()
         message = re.sub(r"\?[^\s\"'<>]*", "?<redacted>", message)
-        message = re.sub(r"(?i)(authtoken[=:]\s*)[^\s,\"']+", r"\1<redacted>", message)
+        message = re.sub(
+            r"(?i)(authToken['\"]?\s*:\s*(?:b)?['\"])[^'\"]*(['\"])",
+            r"\1<redacted>\2",
+            message,
+        )
+        message = re.sub(
+            r"(?i)(authToken\s*[=:]\s*)(?:b)?(['\"])(.*?)\2",
+            r"\1\2<redacted>\2",
+            message,
+        )
+        message = re.sub(
+            r"(?i)(authToken\s*[=:]\s*)[^\s,\"'}>]+", r"\1<redacted>", message
+        )
+        message = re.sub(
+            r"(?i)(['\"](?:x-)?(?:contact|email|mobileNumber|verificationId|otp|code)['\"]\s*:\s*(?:b)?['\"])[^'\"]*(['\"])",
+            r"\1<redacted>\2",
+            message,
+        )
         record.msg = message
         record.args = ()
         return True
-
-
-for _logger_name in ("httpx", "httpcore"):
-    _logger = logging.getLogger(_logger_name)
-    if not any(isinstance(item, _SensitiveHttpLogFilter) for item in _logger.filters):
-        _logger.addFilter(_SensitiveHttpLogFilter())
 
 
 class AsyncMessageCentral(OTPProvider):
@@ -119,8 +131,70 @@ class AsyncMessageCentral(OTPProvider):
         except (ValueError, TypeError, KeyError, json.JSONDecodeError):
             raise OTPUncertain("Identity provider verification is uncertain") from None
 
+    @staticmethod
+    def _normalize_returned_mobile(value: object, country_code: str) -> str | None:
+        if not isinstance(value, str):
+            return None
+        compact = re.sub(r"[ ()-]", "", value.strip())
+        if re.fullmatch(r"\+(?:91|1)[0-9]{10}", compact):
+            try:
+                return normalize_mobile(compact)
+            except ValueError:
+                return None
+        if not compact.isascii() or not compact.isdigit():
+            return None
+        if len(compact) == 10:
+            national_number = compact
+        elif compact.startswith(country_code) and len(compact) == len(country_code) + 10:
+            national_number = compact[len(country_code) :]
+        else:
+            return None
+        try:
+            return normalize_mobile(f"+{country_code}{national_number}")
+        except ValueError:
+            return None
+
+    @classmethod
+    def _returned_contact_matches(cls, data: dict, expected_contact: str) -> bool:
+        try:
+            expected_mobile = normalize_mobile(expected_contact)
+        except ValueError:
+            expected_mobile = None
+        if expected_mobile is not None:
+            country_code = "91" if expected_mobile.startswith("+91") else "1"
+            returned_country = data.get("countryCode")
+            if returned_country is not None and str(returned_country) != country_code:
+                return False
+            returned_mobile = data.get("mobileNumber")
+            if returned_mobile is None:
+                return True
+            return cls._normalize_returned_mobile(returned_mobile, country_code) == expected_mobile
+
+        try:
+            normalized_expected_email = normalize_email(expected_contact)
+        except ValueError:
+            return False
+        returned_email = data.get("email") or data.get("emailAddress")
+        if returned_email is None:
+            return True
+        try:
+            return normalize_email(returned_email) == normalized_expected_email
+        except (TypeError, ValueError):
+            return False
+
+    @staticmethod
+    def _canonical_contact(contact: str) -> str:
+        try:
+            return normalize_mobile(contact)
+        except ValueError:
+            try:
+                return normalize_email(contact)
+            except ValueError:
+                raise OTPRejected("identifier") from None
+
     async def send(self, normalized_contact: str) -> str:
         params = {"otpLength": self._otp_length}
+        normalized_contact = self._canonical_contact(normalized_contact)
         mobile = _MOBILE.fullmatch(normalized_contact)
         if mobile:
             country_code, national_number = mobile.groups()
@@ -129,8 +203,6 @@ class AsyncMessageCentral(OTPProvider):
             )
         elif _EMAIL.fullmatch(normalized_contact):
             params.update({"flowType": "EMAIL", "email": normalized_contact})
-        else:
-            raise OTPRejected("identifier")
 
         body = await self._request("POST", "send", params=params)
         code = self._business_code(body)
@@ -150,9 +222,14 @@ class AsyncMessageCentral(OTPProvider):
 
     async def verify(self, provider_reference: str, otp: str, expected_contact: str) -> None:
         verification_id, bound_contact = self._decode_reference(provider_reference)
+        try:
+            expected_contact = self._canonical_contact(expected_contact)
+            bound_contact = self._canonical_contact(bound_contact)
+        except OTPRejected:
+            raise OTPRejected("contact_mismatch") from None
         if bound_contact != expected_contact:
             raise OTPRejected("contact_mismatch")
-        if not otp.isascii() or not otp.isdigit() or not 4 <= len(otp) <= 9:
+        if not otp.isascii() or not otp.isdigit() or len(otp) != self._otp_length:
             raise OTPRejected("otp_rejected")
         try:
             body = await self._request(
@@ -167,17 +244,24 @@ class AsyncMessageCentral(OTPProvider):
         except OTPProviderError:
             raise OTPUncertain("Identity provider verification is uncertain") from None
 
-        code = self._business_code(body)
+        outer_code = self._code(body.get("responseCode"))
+        data = body.get("data")
+        nested_code = self._code(data.get("responseCode")) if isinstance(data, dict) else None
+        if outer_code != nested_code:
+            raise OTPUncertain("Identity provider verification is uncertain")
+        code = outer_code
         if code in {str(value) for value in _EXPLICIT_OTP_FAILURES}:
             raise OTPRejected("otp_rejected")
         if code != "200" or not self._message_success(body):
             raise OTPUncertain("Identity provider verification is uncertain")
-        data = body.get("data")
-        if not isinstance(data, dict) or data.get("verificationStatus") != "VERIFICATION_COMPLETED":
+        if (
+            not isinstance(data, dict)
+            or data.get("verificationStatus") != "VERIFICATION_COMPLETED"
+            or data.get("errorMessage") is not None
+        ):
             raise OTPUncertain("Identity provider verification is uncertain")
         response_id = data.get("verificationId")
         if response_id is not None and str(response_id) != verification_id:
-            raise OTPRejected("verification_id_mismatch")
-        returned_contact = data.get("mobileNumber") or data.get("email") or data.get("emailAddress")
-        if returned_contact is not None and returned_contact != bound_contact:
-            raise OTPRejected("contact_mismatch")
+            raise OTPUncertain("Identity provider verification is uncertain")
+        if not self._returned_contact_matches(data, bound_contact):
+            raise OTPUncertain("Identity provider verification is uncertain")
